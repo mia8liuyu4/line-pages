@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src https://api.github.com;; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
 <title>查帳｜現金支出</title>
 <style>
 
@@ -568,8 +568,10 @@ async function ghGet(config, path, raw) {
       },
       cache: 'no-store'
     });
-  } catch {
-    throw new Error('連不到 GitHub，請確認網路後再試。');
+  } catch (error) {
+    throw new Error('連不到 GitHub（' + (error && error.message || error) + '）。' +
+      '請在同一個瀏覽器打開 https://api.github.com 看看：打得開代表網路沒問題，可能是瀏覽器的擋廣告或隱私擴充功能擋住了；' +
+      '打不開或出現公司封鎖頁，代表這個網路擋了 GitHub，請改用手機行動網路試試。');
   }
   if (response.status === 401) throw new Error('權杖無效或已過期，請按「連線 GitHub」重新設定。');
   if (response.status === 403) throw new Error('權杖沒有讀取這個儲存庫的權限，或 GitHub 暫時限制存取。');
