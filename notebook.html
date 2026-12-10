@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>公務筆記本</title>
+<style>
+:root{color-scheme:light;--ink:#30291f;--muted:#5c5347;--olive:#53633c;--line:#dfd5c4;--soft:#eee5d2;--paper:#fffcf4;--selection:#e7e9d6;--side:#3a3228;--bg:#f1e9da}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--bg);font:14px/1.6 "Microsoft JhengHei",system-ui,sans-serif}
+button,input,textarea,select{font:inherit}button{cursor:pointer;color:inherit}button:disabled{opacity:.42;cursor:default}
+:focus-visible{outline:2px solid #92713f;outline-offset:3px}a{color:#45582f;overflow-wrap:anywhere}h1,h2,h3,p{margin:0}[hidden]{display:none!important}
+.top{height:63px;background:#faf4e8;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;padding:0 22px;gap:10px}
+.brand{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:900;letter-spacing:.04em;white-space:nowrap}
+.badge{display:grid;place-items:center;width:32px;height:34px;border-radius:8px;background:var(--olive);color:white;font-size:18px;transform:rotate(-5deg)}
+.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:white;border-radius:8px;padding:7px 12px;font-weight:800;white-space:nowrap}
+.btn:hover{background:#eee5d4}.btn.primary{background:#53663b;color:white;border-color:#53663b}.btn.primary:hover{background:#3e502a}
+.btn.danger{color:#9b422e}.shell{display:grid;grid-template-columns:206px 270px minmax(0,1fr);min-height:calc(100vh - 63px)}
+.sections{background:var(--side);color:#fbf2df;padding:21px 13px;min-width:0}.section-label{padding:0 9px;color:#dbccb0;font-size:12px;font-weight:800}
+.section-list{display:grid;gap:3px;margin:8px 0 14px}.section-btn{display:flex;align-items:center;gap:8px;min-width:0;width:100%;border:0;background:transparent;text-align:left;padding:8px;border-radius:7px;color:inherit;font-weight:700}
+.section-btn span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.section-btn[aria-current=true],.section-btn:hover{background:#594935}
+.section-icon{color:#deaf73;flex:none}.sections .btn{background:transparent;color:#f6ead4;border-color:#857356}.sections .btn:hover{background:#594935}
+.pages{background:#f9f2e5;border-right:1px solid var(--line);padding:20px 11px;min-width:0}
+.pages-head{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:0 3px 11px}.pages-head h2{font-size:16px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.search{display:block;width:100%;min-width:0;background:white;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:12px}
+.page-list{display:grid;gap:5px}.page-btn{width:100%;background:transparent;border:1px solid transparent;text-align:left;border-radius:9px;padding:9px;color:var(--ink);min-width:0}
+.page-btn:hover{background:#f0e6d4}.page-btn[aria-current=true]{background:var(--selection);border-color:#cbd1b5}
+.page-btn span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.page-btn span:first-child{font-weight:850}.page-btn span+span{font-size:11px;color:var(--muted);margin-top:3px}
+.workspace{min-width:0;padding:22px clamp(15px,3.7vw,52px) 45px;background:radial-gradient(circle at 96% 5%,#e9ddc2,transparent 42%),var(--bg)}
+.status{color:var(--muted);font-size:12px;min-height:20px;margin-bottom:7px;overflow-wrap:anywhere}.status.error{color:#913923}
+.sheet{position:relative;max-width:900px;background:var(--paper);border:1px solid #e2d4bf;border-radius:16px;box-shadow:0 8px 25px #47351b15;overflow:hidden}
+.sheet-top{padding:19px clamp(17px,4vw,44px) 0;display:flex;justify-content:space-between;gap:10px;align-items:center;color:var(--muted);font-size:12px}
+.chip{display:inline-block;background:#e7ead7;color:#465734;border-radius:6px;padding:3px 8px;font-size:12px;font-weight:850;overflow-wrap:anywhere}
+.content{padding:20px clamp(17px,4vw,44px) 38px;min-height:505px;background-image:repeating-linear-gradient(transparent 0,transparent 31px,#e9ddc670 32px,transparent 33px);background-position:0 204px}
+h1{font-size:clamp(27px,4vw,43px);line-height:1.18;letter-spacing:-.045em;overflow-wrap:anywhere;font-weight:950}
+.meta{display:flex;flex-wrap:wrap;gap:7px 15px;color:var(--muted);font-size:12px;margin:13px 0 23px;overflow-wrap:anywhere}
+.meta span{display:inline}.citation{padding:10px 13px;border-left:3px solid #a78051;background:#f4ead7;border-radius:0 7px 7px 0;margin-bottom:19px;white-space:pre-wrap;font-size:13px;overflow-wrap:anywhere}
+.body{white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;line-height:1.9}.source{margin-top:22px;font-weight:800;font-size:13px}
+.form{display:grid;gap:12px}.form label{display:grid;gap:3px;font-size:13px;font-weight:800}.form input,.form textarea,.form select{width:100%;min-width:0;border:1px solid #d9cbb5;border-radius:8px;padding:9px;color:var(--ink);background:#fff}
+.form textarea{min-height:205px;resize:vertical}.form .pair{display:grid;grid-template-columns:1fr 1fr;gap:11px}.form .field-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.no-results{color:var(--muted);padding:8px;font-size:13px}
+@media(max-width:990px){.shell{grid-template-columns:155px 210px minmax(0,1fr)}}
+@media(max-width:755px){
+  .top{padding:0 12px;min-height:56px;height:auto}.brand{font-size:14px}.badge{height:27px;width:26px;font-size:14px}.top .btn{padding:5px 7px;font-size:12px}
+  .shell{grid-template-columns:1fr;min-height:calc(100vh - 56px)}.sections{padding:8px 12px}.section-label{display:none}
+  .section-list{display:flex;overflow-x:auto;margin:0 0 7px;gap:4px}.section-btn{width:auto;white-space:nowrap;padding:6px 8px}.sections .btn{padding:3px 8px;font-size:12px}
+  .pages{padding:10px 12px;border-right:0;border-bottom:1px solid var(--line)}.pages-head{margin-bottom:5px}.search{margin-bottom:6px}
+  .page-list{grid-auto-flow:column;grid-auto-columns:minmax(120px,45%);overflow-x:auto;scrollbar-width:thin}.page-btn{padding:6px}.workspace{padding:11px 12px 35px}
+  .content{min-height:355px}.form .pair{grid-template-columns:1fr}
+}
+.note-filters{display:grid;grid-template-columns:28px minmax(0,1fr);gap:5px 7px;align-items:center;margin:0 1px 12px;color:var(--muted);font-size:12px}
+.note-filters select{min-width:0;background:#fffaf0;border:1px solid var(--line);border-radius:7px;color:var(--ink);padding:5px 6px}
+.note-tabs{max-width:900px;display:flex;gap:6px;overflow-x:auto;margin:0 0 8px;padding:2px 2px 4px;scrollbar-width:thin}
+.note-tab{display:flex;align-items:center;flex:none;max-width:min(75vw,218px);background:#eadfca;border:1px solid #e1d3b8;border-radius:9px 9px 5px 5px}
+.note-tab.active{background:#fffcf4;border-color:#acb48a;box-shadow:inset 0 3px #87935e}
+.note-tab button{min-width:0;padding:7px 9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;background:transparent;font-weight:750;font-size:12px}
+.note-tab .tab-close{flex:none;font-size:17px;font-weight:500;padding:3px 8px}.note-tab button:hover{color:var(--olive)}
+.note-tags{display:flex;gap:6px;flex-wrap:wrap;margin:-8px 0 17px}
+.tag{background:#f0ead8;color:#435733;border:1px solid #ddd5be;border-radius:99px;padding:2px 8px;font-size:12px;font-weight:750}
+.tag:hover{background:#e3e8cf}
+@media(max-width:755px){.note-filters{grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);margin-bottom:6px}}
+a.brand{color:inherit;text-decoration:none}a.brand:hover .back-home{text-decoration:underline}
+.back-home{font-size:11px;letter-spacing:0;font-weight:700;white-space:nowrap;opacity:.8}
+@media(max-width:380px){.brand .back-home{display:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="./index.html" aria-label="回工作台首頁" title="回首頁"><span class="badge" aria-hidden="true">✦</span>公務筆記本<span class="back-home">· 首頁</span></a>
+  <div class="actions"><button id="import" type="button" class="btn">匯入 LINE 便條</button><button id="export" type="button" class="btn">備份筆記</button><input type="file" id="file" accept=".html,.htm,.json,text/html,application/json" multiple hidden></div>
+</header>
+<div class="shell">
+  <nav class="sections" aria-label="筆記分區"><div class="section-label">分區</div><div id="sections" class="section-list"></div><button type="button" id="newSection" class="btn">＋ 新分區</button></nav>
+  <aside class="pages" aria-label="筆記頁面"><div class="pages-head"><h2 id="sectionTitle">所有筆記</h2><button type="button" id="newNote" class="btn primary">＋ 筆記</button></div><input id="search" class="search" type="search" placeholder="搜標題、內容、DOI" aria-label="搜尋筆記"><div class="note-filters"><label for="topicFilter">主題</label><select id="topicFilter"></select><label for="tagFilter">標籤</label><select id="tagFilter"></select></div><div id="pages" class="page-list"></div></aside>
+  <main class="workspace">
+    <p id="status" class="status" role="status">筆記儲存在此瀏覽器。</p>
+    <nav id="noteTabs" class="note-tabs" aria-label="已開啟的筆記分頁"></nav>
+    <article class="sheet">
+      <div class="sheet-top" id="sheetTop"><span class="chip" id="sectionChip"></span><button type="button" class="btn" id="edit">編輯筆記</button></div>
+      <div class="content" id="reading">
+        <h1 id="title"></h1><div id="meta" class="meta"></div><div id="noteTags" class="note-tags" aria-label="筆記標籤" hidden></div>
+        <p id="citation" class="citation" hidden></p><div id="body" class="body"></div>
+        <p id="sourceRow" class="source" hidden><a id="source" target="_blank" rel="noopener noreferrer">開啟原始來源 ↗</a></p>
+      </div>
+      <div class="content" id="editor" hidden>
+        <form id="form" class="form">
+          <label>標題<input id="editTitle" maxlength="250" required></label>
+          <div class="pair"><label>分區<select id="editSection" required></select></label><label>原始來源<input id="editSource" maxlength="1800" placeholder="https://…"></label></div>
+          <div class="pair"><label>主題<input id="editTopic" list="topics" maxlength="60" placeholder="例如：結構建模"><datalist id="topics"></datalist></label><label>標籤<input id="editTags" maxlength="220" placeholder="例如：論文、方法、待複查"></label></div>
+          <label>作者、期刊、出版日期或 DOI<input id="editCitation" maxlength="1500"></label>
+          <label>內容<textarea id="editBody" maxlength="20000" placeholder="把重點、待確認事項寫在這裡"></textarea></label>
+          <div class="field-actions"><button class="btn primary" type="submit">儲存筆記</button><button class="btn" id="cancel" type="button">取消</button><button class="btn danger" id="remove" type="button">刪除筆記</button></div>
+        </form>
+      </div>
+    </article>
+  </main>
+</div>
+<script>
+'use strict';
+const KEY = 'public-work-notebook-v1';
+const MAX_IMPORT_BYTES = 12 * 1024 * 1024;
+const $ = id => document.getElementById(id);
+const el = Object.fromEntries(['sections','pages','sectionTitle','newSection','newNote','search','status','sheetTop','sectionChip','edit','reading',
+  'title','meta','citation','body','sourceRow','source','editor','form','editTitle','editSection','editSource','editCitation','editBody',
+  'cancel','remove','file','import','export','topicFilter','tagFilter','noteTabs','noteTags','editTopic','editTags','topics'].map(id => [id,$(id)]));
+const dateFmt = new Intl.DateTimeFormat('zh-TW',{
+  timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'
+});
+
+function taipeiDate(value) {
+  const parts = Object.fromEntries(dateFmt.formatToParts(new Date(value)).map(item => [item.type,item.value]));
+  return parts.year + '/' + parts.month + '/' + parts.day + ' ' + parts.hour + ':' + parts.minute;
+}
+
+function noteId() {
+  return globalThis.crypto?.randomUUID?.() ||
+    Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,12);
+}
+
+function safeLink(value) {
+  if (!value) return '';
+  try {
+    const parsed = new URL(value);
+    return ['https:','http:'].includes(parsed.protocol) && !parsed.username && !parsed.password
+      ? parsed.href.slice(0,1800) : '';
+  } catch {
+    return '';
+  }
+}
+
+function initial() {
+  return { sections:['收件匣','研究／論文','技術資料','會議紀錄'], notes:[
+    {id:'example-paper',title:'論文閱讀便條',section:'研究／論文',createdAt:'2026-12-10T01:00:00Z',updatedAt:'2026-12-10T01:00:00Z',
+      topic:'結構建模',tags:['論文','方法','待複查'],source:'https://link.springer.com/article/10.1186/s12859-021-04403-1',
+      citation:'BMC Bioinformatics · 2021-10-12 · DOI 10.1186/s12859-021-04403-1',
+      body:'研究問題\n用一句話記錄這篇論文想回答的問題。\n\n三個重點\n1. 主要發現\n2. 證據或比較基準\n3. 限制與待確認事項\n\n工作上怎麼用\n記下可以引用或延伸查證的地方。',example:true},
+    {id:'example-tech',title:'技術文件摘錄',section:'技術資料',createdAt:'2026-12-09T08:00:00Z',updatedAt:'2026-12-09T08:00:00Z',
+      topic:'系統整合',tags:['技術文件','驗證'],source:'',citation:'',body:'用途\n這份文件解決什麼問題？\n\n條件與限制\n版本、使用權限、必要設定。\n\n下一步\n哪些地方要先驗證？',example:true},
+    {id:'example-meeting',title:'會議紀錄',section:'會議紀錄',createdAt:'2026-12-09T02:00:00Z',updatedAt:'2026-12-09T02:00:00Z',
+      topic:'專案協作',tags:['會議','待辦'],source:'',citation:'',body:'決議\n\n待辦與負責人\n\n下次追蹤日期',example:true}
+  ] };
+}
+
+function cleanNote(note) {
+  if (!note || typeof note.title !== 'string' || !note.title.trim()) return null;
+  const createdAt = Number.isFinite(Date.parse(note.createdAt))
+    ? new Date(note.createdAt).toISOString() : new Date().toISOString();
+  return {
+    id:typeof note.id === 'string' && note.id.length <= 100 && note.id ? note.id : noteId(),
+    title:note.title.trim().slice(0,250),
+    section:typeof note.section === 'string' ? note.section.trim().slice(0,60) || '收件匣' : '收件匣',
+    body:typeof note.body === 'string' ? note.body.slice(0,20000) : '',
+    citation:typeof note.citation === 'string' ? note.citation.slice(0,1500) : '',
+    source:safeLink(note.source),
+    topic:typeof note.topic === 'string' ? note.topic.trim().slice(0,60) : '',
+    tags:cleanTags(note.tags),
+    createdAt,
+    updatedAt:Number.isFinite(Date.parse(note.updatedAt)) ? new Date(note.updatedAt).toISOString() : createdAt,
+    example:note.example === true
+  };
+}
+
+function cleanTags(values) {
+  if (!Array.isArray(values)) return [];
+  const tags = new Map();
+  for (const item of values) {
+    if (typeof item !== 'string') continue;
+    const tag = item.normalize('NFKC').trim().replace(/^#+/, '').slice(0,24);
+    if (tag && !tags.has(tag.toLowerCase())) tags.set(tag.toLowerCase(),tag);
+    if (tags.size === 12) break;
+  }
+  return [...tags.values()];
+}
+
+function cleanState(value) {
+  if (!value || !Array.isArray(value.sections) || !Array.isArray(value.notes)) return null;
+  const byId = new Map();
+  for (const entry of value.notes) {
+    const note = cleanNote(entry);
+    if (note) byId.set(note.id,note);
+  }
+  const sections = [...new Set(['收件匣',...value.sections
+    .filter(name => typeof name === 'string')
+    .map(name => name.trim().slice(0,60)).filter(Boolean),
+    ...[...byId.values()].map(note => note.section)])];
+  return { sections, notes:[...byId.values()] };
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    return raw ? cleanState(JSON.parse(raw)) || initial() : initial();
+  } catch {
+    return initial();
+  }
+}
+
+let state = loadState();
+let activeSection = '';
+let activeId = state.notes[0]?.id || '';
+let openTabs = activeId ? [activeId] : [];
+let editing = false;
+let editId = '';
+
+function report(text, error=false) {
+  el.status.textContent = text;
+  el.status.classList.toggle('error',error);
+}
+
+function storeState(message) {
+  try {
+    localStorage.setItem(KEY,JSON.stringify(state));
+    if (message) report(message);
+  } catch {
+    report('瀏覽器無法保存這次改動。請按「備份筆記」下載。',true);
+  }
+}
+
+function visibleNotes() {
+  const query = el.search.value.trim().normalize('NFKC').toLowerCase();
+  return state.notes.filter(note =>
+    (!activeSection || activeSection === note.section) &&
+    (!el.topicFilter.value || el.topicFilter.value === note.topic) &&
+    (!el.tagFilter.value || note.tags.includes(el.tagFilter.value)) &&
+    (!query || [note.title,note.body,note.section,note.citation,note.source,note.topic,...note.tags].some(field =>
+      field.normalize('NFKC').toLowerCase().includes(query)))
+  ).sort((a,b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+function clearEditor() {
+  editing = false;
+  editId = '';
+  render();
+}
+
+function confirmLeave() {
+  return !editing || window.confirm('離開編輯？尚未儲存的修改會清除。');
+}
+
+function resetNoteFilters() {
+  el.search.value = '';
+  el.topicFilter.value = '';
+  el.tagFilter.value = '';
+}
+
+function refreshTaxonomy() {
+  const sortUnique = values => [...new Set(values.filter(Boolean))].sort((a,b) => a.localeCompare(b,'zh-TW'));
+  const topics = sortUnique(state.notes.map(note => note.topic));
+  const tags = sortUnique(state.notes.flatMap(note => note.tags));
+  for (const [select,values,placeholder] of [[el.topicFilter,topics,'全部主題'],[el.tagFilter,tags,'全部標籤']]) {
+    const previous = select.value;
+    select.replaceChildren();
+    for (const value of ['',...values]) {
+      const option = document.createElement('option');
+      option.value = value; option.textContent = value || placeholder;
+      select.append(option);
+    }
+    select.value = values.includes(previous) ? previous : '';
+  }
+  el.topics.replaceChildren();
+  for (const value of topics) {
+    const option = document.createElement('option'); option.value = value; el.topics.append(option);
+  }
+}
+
+function switchNoteTab(note) {
+  if (!confirmLeave()) return;
+  if (!visibleNotes().some(item => item.id === note.id)) {
+    activeSection = note.section;
+    resetNoteFilters();
+  }
+  activeId = note.id;
+  clearEditor();
+}
+
+function renderNoteTabs() {
+  openTabs = openTabs.filter(id => state.notes.some(note => note.id === id));
+  el.noteTabs.replaceChildren();
+  el.noteTabs.hidden = !openTabs.length;
+  for (const id of openTabs) {
+    const note = state.notes.find(item => item.id === id);
+    const tab = document.createElement('div');
+    tab.className = 'note-tab';
+    tab.classList.toggle('active',id === activeId);
+    const open = document.createElement('button');
+    open.type = 'button'; open.textContent = note.title; open.title = note.title;
+    open.setAttribute('aria-current',String(id === activeId));
+    open.addEventListener('click',() => switchNoteTab(note));
+    const close = document.createElement('button');
+    close.type = 'button'; close.className = 'tab-close'; close.textContent = '×';
+    close.setAttribute('aria-label','關閉分頁：' + note.title);
+    close.addEventListener('click',() => {
+      if (id === activeId && !confirmLeave()) return;
+      openTabs = openTabs.filter(key => key !== id);
+      if (id !== activeId) { renderNoteTabs(); return; }
+      const next = state.notes.find(item => item.id === openTabs.at(-1));
+      if (next) {
+        activeSection = next.section; resetNoteFilters(); activeId = next.id;
+      } else {
+        activeId = '';
+      }
+      editing = false; editId = '';
+      // A closed tab stays closed until the reader explicitly opens a note.
+      if (!next) {
+        el.sheetTop.hidden = false; el.reading.hidden = false; el.editor.hidden = true;
+        el.edit.hidden = true; el.citation.hidden = true; el.sourceRow.hidden = true;
+        el.sectionChip.textContent = activeSection || '筆記本'; el.meta.textContent = '';
+        el.title.textContent = '尚未開啟筆記'; el.body.textContent = '從左側清單點選一筆。';
+        for (const button of el.pages.children) button.setAttribute('aria-current','false');
+        renderNoteTags(null); renderNoteTabs();
+      } else { render(); }
+    });
+    tab.append(open,close);
+    el.noteTabs.append(tab);
+  }
+}
+
+function renderNoteTags(note) {
+  const tags = note?.tags || [];
+  el.noteTags.replaceChildren();
+  el.noteTags.hidden = !tags.length;
+  for (const tag of tags) {
+    const button = document.createElement('button');
+    button.type = 'button'; button.className = 'tag'; button.textContent = '#' + tag;
+    button.addEventListener('click',() => {
+      activeSection = ''; resetNoteFilters(); el.tagFilter.value = tag; render();
+    });
+    el.noteTags.append(button);
+  }
+}
+
+function render() {
+  refreshTaxonomy();
+  el.sections.replaceChildren();
+  for (const section of ['',...state.sections]) {
+    const button = document.createElement('button');
+    button.type = 'button'; button.className = 'section-btn';
+    button.setAttribute('aria-current',String(activeSection === section));
+    const symbol = document.createElement('span');
+    symbol.className = 'section-icon'; symbol.textContent = section ? '▰' : '▤';
+    symbol.setAttribute('aria-hidden','true');
+    const title = document.createElement('span'); title.textContent = section || '所有筆記';
+    button.append(symbol,title);
+    button.addEventListener('click',() => {
+      if (!confirmLeave()) return;
+      activeSection = section; resetNoteFilters(); activeId = ''; clearEditor();
+    });
+    el.sections.append(button);
+  }
+
+  const notes = visibleNotes();
+  el.sectionTitle.textContent = activeSection || '所有筆記';
+  if (!editing && !notes.some(note => note.id === activeId)) activeId = notes[0]?.id || '';
+  if (activeId && !openTabs.includes(activeId)) openTabs.push(activeId);
+  renderNoteTabs();
+  el.pages.replaceChildren();
+  for (const note of notes) {
+    const button = document.createElement('button');
+    button.type = 'button'; button.className = 'page-btn';
+    button.setAttribute('aria-current',String(note.id === activeId));
+    const title = document.createElement('span'); title.textContent = note.title;
+    const meta = document.createElement('span'); meta.textContent = (note.example ? '範例 · ' : '') + taipeiDate(note.createdAt).slice(0,10) + ' · ' + note.section;
+    button.append(title,meta);
+    button.addEventListener('click',() => {
+      if (!confirmLeave()) return;
+      activeId = note.id; clearEditor();
+    });
+    el.pages.append(button);
+  }
+  if (!notes.length) {
+    const empty = document.createElement('p');
+    empty.className = 'no-results'; empty.textContent = '沒有符合條件的筆記';
+    el.pages.append(empty);
+  }
+
+  el.sheetTop.hidden = editing;
+  el.reading.hidden = editing;
+  el.editor.hidden = !editing;
+  if (editing) return;
+  const note = notes.find(item => item.id === activeId);
+  el.edit.hidden = !note;
+  el.sectionChip.textContent = note?.section || activeSection || '筆記本';
+  el.title.textContent = note?.title || '從一張筆記開始';
+  el.meta.textContent = note ? '新增 ' + taipeiDate(note.createdAt) + (note.topic ? '　·　主題：' + note.topic : '') + (note.example ? '　·　範例' : '') : '';
+  renderNoteTags(note);
+  el.body.textContent = note?.body || (note ? '' : '新增一筆，或匯入 LINE 的便條網頁檔。');
+  el.citation.textContent = note?.citation || '';
+  el.citation.hidden = !note?.citation;
+  el.sourceRow.hidden = !note?.source;
+  if (note?.source) el.source.href = note.source;
+  else el.source.removeAttribute('href');
+}
+
+function editNote(note) {
+  if (!confirmLeave()) return;
+  editing = true;
+  editId = note?.id || '';
+  el.editTitle.value = note?.title || '';
+  el.editBody.value = note?.body || '';
+  el.editSource.value = note?.source || '';
+  el.editCitation.value = note?.citation || '';
+  el.editTopic.value = note?.topic || '';
+  el.editTags.value = (note?.tags || []).join('、');
+  el.editSection.replaceChildren();
+  for (const name of state.sections) {
+    const option = document.createElement('option');
+    option.value = name; option.textContent = name;
+    el.editSection.append(option);
+  }
+  el.editSection.value = note?.section || activeSection || '收件匣';
+  el.remove.hidden = !note;
+  render();
+  el.editTitle.focus();
+}
+
+function parseLineCards(html) {
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const articles = Array.from(template.content.querySelectorAll('article')).filter(article =>
+    article.querySelector('.meta time') && article.querySelector('h2')
+  );
+  return articles.map(article => {
+    const raw = (article.querySelector('.meta time')?.textContent || '').trim();
+    const timestamp = raw.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(?::(\d{2}))?$/);
+    const createdAt = timestamp ? timestamp[1] + 'T' + timestamp[2] + ':' + (timestamp[3] || '00') + '+08:00' : '';
+    const body = Array.from(article.querySelectorAll('li'),node => node.textContent.trim()).join('\n');
+    const citationNode = article.querySelector('p');
+    const citation = citationNode ? Array.from(citationNode.childNodes,
+      node => node.nodeName === 'BR' ? '\n' : node.textContent
+    ).join('').trim() : '';
+    return cleanNote({
+      title:article.querySelector('h2').textContent,section:article.querySelector('.meta span')?.textContent,
+      createdAt,source:article.querySelector('a')?.getAttribute('href'),body,citation,
+      tags:[article.querySelector('.meta span')?.textContent]
+    });
+  }).filter(Boolean);
+}
+
+function importSignature(note) {
+  return JSON.stringify([note.source,note.title,note.createdAt,note.body]);
+}
+
+async function importFiles(files) {
+  if (!confirmLeave()) return;
+  const signatures = new Set(state.notes.map(importSignature));
+  const ids = new Set(state.notes.map(note => note.id));
+  let count = 0;
+  let firstImported = '';
+  let duplicates = 0;
+  const errors = [];
+  for (const file of files) {
+    try {
+      if (file.size > MAX_IMPORT_BYTES) throw new Error('檔案超過 12 MB');
+      const content = (await file.text()).replace(/^\uFEFF/,'');
+      let imported;
+      if (/\.json$/i.test(file.name)) {
+        const decoded = JSON.parse(content);
+        if (decoded.format !== 'work-notebook' || decoded.schemaVersion !== 1) throw new Error('無法辨識筆記備份格式');
+        imported = cleanState(decoded);
+        if (!imported) throw new Error('筆記備份內容不完整');
+      } else {
+        const notes = parseLineCards(content);
+        if (!notes.length) throw new Error('找不到 LINE 便條');
+        imported = { sections:[],notes };
+      }
+      for (const note of imported.notes) {
+        const signature = importSignature(note);
+        if (signatures.has(signature)) { duplicates++; continue; }
+        signatures.add(signature);
+        if (ids.has(note.id)) note.id = noteId();
+        ids.add(note.id);
+        state.notes.push(note);
+        if (!firstImported) firstImported = note.id;
+        count++;
+      }
+      state.sections = [...new Set([...state.sections,...imported.sections,...imported.notes.map(note => note.section)])];
+    } catch (error) {
+      errors.push(file.name + '：' + error.message);
+    }
+  }
+  const status = '已匯入 ' + count + ' 筆' + (duplicates ? '，略過 ' + duplicates + ' 筆重複' : '') +
+    (errors.length ? '。' + errors.join('；') : '。');
+  if (count) {
+    state.notes = state.notes.filter(note => !note.example);
+    activeSection = ''; resetNoteFilters(); activeId = firstImported;
+    clearEditor();
+  }
+  if (errors.length) { if (count) storeState(); report(status,true); }
+  else storeState(status);
+}
+
+el.newNote.addEventListener('click',() => editNote(null));
+el.edit.addEventListener('click',() => editNote(state.notes.find(note => note.id === activeId)));
+el.cancel.addEventListener('click',clearEditor);
+el.search.addEventListener('input',render);
+el.topicFilter.addEventListener('change',render);
+el.tagFilter.addEventListener('change',render);
+el.newSection.addEventListener('click',() => {
+  if (!confirmLeave()) return;
+  const name = (window.prompt('分區名稱') || '').trim().slice(0,60);
+  if (!name) return;
+  if (!state.sections.includes(name)) state.sections.push(name);
+  activeSection = name; resetNoteFilters(); activeId = '';
+  storeState(); clearEditor();
+});
+el.form.addEventListener('submit',event => {
+  event.preventDefault();
+  const title = el.editTitle.value.trim();
+  if (!title) { report('請填標題。',true); el.editTitle.focus(); return; }
+  const link = safeLink(el.editSource.value.trim());
+  if (el.editSource.value.trim() && !link) { report('來源請輸入有效的 HTTP 或 HTTPS 網址。',true); return; }
+  const original = state.notes.find(note => note.id === editId);
+  const now = new Date().toISOString();
+  const note = cleanNote({ id:editId || noteId(), title, section:el.editSection.value,
+    body:el.editBody.value,source:link,citation:el.editCitation.value,
+    topic:el.editTopic.value,tags:el.editTags.value.split(/[、，,;；\n]+/),
+    createdAt:original?.createdAt || now,updatedAt:now });
+  if (original) state.notes = state.notes.map(item => item.id === editId ? note : item);
+  else state.notes.push(note);
+  activeSection = note.section; activeId = note.id; resetNoteFilters();
+  storeState('已儲存筆記。'); clearEditor();
+});
+el.remove.addEventListener('click',() => {
+  const note = state.notes.find(item => item.id === editId);
+  if (!note || !window.confirm('刪除「' + note.title + '」？')) return;
+  state.notes = state.notes.filter(item => item.id !== editId);
+  storeState('已刪除筆記。'); clearEditor();
+});
+el.import.addEventListener('click',() => el.file.click());
+el.file.addEventListener('change',() => {
+  const files = Array.from(el.file.files || []);
+  el.file.value = '';
+  if (files.length) importFiles(files);
+});
+el.export.addEventListener('click',() => {
+  const json = JSON.stringify({ format:'work-notebook',schemaVersion:1,...state },null,2);
+  const url = URL.createObjectURL(new Blob([json],{ type:'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = '公務筆記本-' + taipeiDate(Date.now()).slice(0,10).replace(/\//g,'-') + '.json';
+  document.body.append(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url),1000);
+});
+render();
+</script>
+</body>
+</html>
+
