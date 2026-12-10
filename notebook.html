@@ -68,7 +68,7 @@ a.brand{color:inherit;text-decoration:none}a.brand:hover .back-home{text-decorat
 <body>
 <header class="top">
   <a class="brand" href="./index.html" aria-label="回工作台首頁" title="回首頁"><span class="badge" aria-hidden="true">✦</span>公務筆記本<span class="back-home">· 首頁</span></a>
-  <div class="actions"><button id="import" type="button" class="btn">匯入 LINE 便條</button><button id="export" type="button" class="btn">備份筆記</button><input type="file" id="file" accept=".html,.htm,.json,text/html,application/json" multiple hidden></div>
+  <div class="actions"><button id="ghConnect" type="button" class="btn">連線 GitHub</button><button id="import" type="button" class="btn">匯入 LINE 便條</button><button id="export" type="button" class="btn">備份筆記</button><input type="file" id="file" accept=".html,.htm,.json,text/html,application/json" multiple hidden></div>
 </header>
 <div class="shell">
   <nav class="sections" aria-label="筆記分區"><div class="section-label">分區</div><div id="sections" class="section-list"></div><button type="button" id="newSection" class="btn">＋ 新分區</button></nav>
@@ -96,6 +96,15 @@ a.brand{color:inherit;text-decoration:none}a.brand:hover .back-home{text-decorat
     </article>
   </main>
 </div>
+<dialog id="ghDialog" style="border:0;border-radius:18px;padding:22px;width:min(420px,92vw);box-shadow:0 24px 70px rgba(30,16,80,.28);font:inherit;color:inherit">
+<form method="dialog" id="ghForm" style="display:grid;gap:12px">
+<strong style="font-size:18px">連線 GitHub</strong>
+<label style="display:grid;gap:6px;font-size:14px">私人資料儲存庫（帳號/儲存庫）<input id="ghRepo" required autocomplete="off" placeholder="例如 mia8liuyu4/line-data" pattern="[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+" style="padding:11px 12px;border:1px solid #cfc9dd;border-radius:12px;font:inherit;font-size:16px"></label>
+<label style="display:grid;gap:6px;font-size:14px">唯讀權杖（github_pat_ 開頭）<input id="ghToken" type="password" required autocomplete="off" placeholder="github_pat_…" style="padding:11px 12px;border:1px solid #cfc9dd;border-radius:12px;font:inherit;font-size:16px"></label>
+<small style="color:#6b6680;line-height:1.6">填放 LINE 機器人資料的私人儲存庫，不是這個網站的儲存庫。權杖請用 Contents 只有 Read-only 的那組，只會存在這台裝置的瀏覽器裡，帳本和筆記本共用。</small>
+<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="btn" id="ghClear">清除設定</button><button type="button" class="btn" id="ghCancel">取消</button><button type="submit" class="btn primary">儲存並讀取</button></div>
+</form>
+</dialog>
 <script>
 'use strict';
 const KEY = 'public-work-notebook-v1';
@@ -542,7 +551,99 @@ el.export.addEventListener('click',() => {
   document.body.append(link); link.click(); link.remove();
   setTimeout(() => URL.revokeObjectURL(url),1000);
 });
+
+/* ---------- 連線 GitHub：讀 LINE 機器人同步到私人儲存庫的資料 ---------- */
+const GH_KEY = 'line-bot-github';
+function ghConfig() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(GH_KEY) || 'null');
+    return saved && /^[A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9_.-]+$/.test(saved.repo) &&
+      /^github_pat_\w+$/.test(saved.token) ? saved : null;
+  } catch {
+    return null;
+  }
+}
+async function ghGet(config, path, raw) {
+  let response;
+  try {
+    response = await fetch('https://api.github.com/repos/' + config.repo + '/contents/' + path, {
+      headers: {
+        Authorization: 'Bearer ' + config.token,
+        Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28'
+      },
+      cache: 'no-store'
+    });
+  } catch {
+    throw new Error('連不到 GitHub，請確認網路後再試。');
+  }
+  if (response.status === 401) throw new Error('權杖無效或已過期，請按「連線 GitHub」重新設定。');
+  if (response.status === 403) throw new Error('權杖沒有讀取這個儲存庫的權限，或 GitHub 暫時限制存取。');
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error('GitHub 回應錯誤（HTTP ' + response.status + '）。');
+  return raw ? response.text() : response.json();
+}
+function ghSetup(onSaved) {
+  const dialog = document.getElementById('ghDialog');
+  const repo = document.getElementById('ghRepo');
+  const token = document.getElementById('ghToken');
+  document.getElementById('ghConnect').addEventListener('click', () => {
+    const saved = ghConfig();
+    repo.value = saved ? saved.repo : '';
+    token.value = saved ? saved.token : '';
+    dialog.showModal();
+  });
+  document.getElementById('ghCancel').addEventListener('click', () => dialog.close());
+  document.getElementById('ghClear').addEventListener('click', () => {
+    localStorage.removeItem(GH_KEY);
+    repo.value = '';
+    token.value = '';
+    dialog.close();
+  });
+  document.getElementById('ghForm').addEventListener('submit', () => {
+    localStorage.setItem(GH_KEY, JSON.stringify({
+      repo: repo.value.trim().replace(/^https:\/\/github\.com\//i, '').replace(/\/+$/, ''),
+      token: token.value.trim()
+    }));
+    onSaved();
+  });
+}
+
+const LINE_SECTION = 'LINE 筆記';
+async function syncNotesFromGitHub() {
+  const config = ghConfig();
+  if (!config) return;
+  report('正在從 GitHub 讀取 LINE 筆記…');
+  try {
+    const raw = await ghGet(config, 'notes/notes.json', true);
+    if (raw === null) throw new Error('私人儲存庫裡還沒有 notes/notes.json。請先在 LINE 傳「同步 GitHub」。');
+    let data;
+    try { data = JSON.parse(String(raw).replace(/^\uFEFF/, '')); } catch { throw new Error('notes/notes.json 無法解析。'); }
+    if (!data || data.format !== 'line-notes' || !Array.isArray(data.notes)) throw new Error('notes/notes.json 不是 LINE 筆記的格式。');
+    const incoming = data.notes.map(item => cleanNote({
+      id: 'line-' + String(item.id || '').slice(0, 90),
+      title: item.title || String(item.text || '').split('\n')[0] || 'LINE 筆記',
+      section: LINE_SECTION,
+      body: String(item.text || ''),
+      source: item.source || '',
+      citation: [item.authors, item.journal, item.published, item.doi ? 'DOI ' + item.doi : ''].filter(Boolean).join(' · '),
+      topic: item.category || '',
+      tags: ['LINE'],
+      createdAt: item.createdAt,
+      updatedAt: item.updatedAt || item.createdAt
+    })).filter(Boolean);
+    // LINE 筆記以 GitHub 為準：整批換新（LINE 刪掉的這裡也會消失）；自己手寫的筆記不動。
+    state.notes = state.notes.filter(note => !note.id.startsWith('line-')).concat(incoming);
+    if (!state.sections.includes(LINE_SECTION)) state.sections.push(LINE_SECTION);
+    if (!editing) render();
+    storeState('已從 GitHub 同步 ' + incoming.length + ' 筆 LINE 筆記（在「' + LINE_SECTION + '」分類）。');
+  } catch (error) {
+    report(error.message, true);
+  }
+}
+ghSetup(syncNotesFromGitHub);
 render();
+syncNotesFromGitHub();
 </script>
 </body>
 </html>
