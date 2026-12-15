@@ -149,6 +149,8 @@ function cleanNote(note) {
   return {
     id:typeof note.id === 'string' && note.id.length <= 100 && note.id ? note.id : noteId(),
     lineNoteId:typeof note.lineNoteId === 'string' && /^[\w-]{1,100}$/.test(note.lineNoteId) ? note.lineNoteId : '',
+    lineRevision:typeof note.lineRevision === 'string' ? note.lineRevision : '',
+    localChanges:note.localChanges === true,
     title:note.title.trim().slice(0,250),
     section:typeof note.section === 'string' ? note.section.trim().slice(0,60) || '收件匣' : '收件匣',
     body:typeof note.body === 'string' ? note.body : '',
@@ -448,7 +450,7 @@ function importSignature(note) {
 function findExistingLineNote(note, existing, incoming) {
   const exact = note.lineNoteId && existing.find(item => item.lineNoteId === note.lineNoteId);
   if (exact) return exact;
-  const sameTime = item => !item.example && item.createdAt === note.createdAt;
+  const sameTime = item => !item.example && Math.floor(Date.parse(item.createdAt) / 1000) === Math.floor(Date.parse(note.createdAt) / 1000);
   if (incoming.filter(sameTime).length !== 1) return null;
   const candidates = existing.filter(item => sameTime(item) && (!note.lineNoteId || !item.lineNoteId));
   if (candidates.length === 1) return candidates[0];
@@ -538,7 +540,7 @@ function saveEditedNote() {
   const note = cleanNote({ id:editId || noteId(), title, section:el.editSection.value,
     body:el.editBody.value,source:link,citation:el.editCitation.value,
     topic:el.editTopic.value,tags:el.editTags.value.split(/[、，,;；\n]+/),
-    lineNoteId:original?.lineNoteId, createdAt:original?.createdAt || now,updatedAt:now });
+    lineNoteId:original?.lineNoteId, lineRevision:original?.lineRevision, localChanges:true, createdAt:original?.createdAt || now,updatedAt:now });
   if (original) state.notes = state.notes.map(item => item.id === editId ? note : item);
   else state.notes.push(note);
   activeSection = note.section; activeId = note.id; resetNoteFilters();
@@ -564,23 +566,94 @@ $('sync-settings').addEventListener('click', () => {
   syncUrl = url;
   syncKey = key;
   report('LINE 同步已就緒。');
+  pullLineNotes();
 });
 
+async function notebookRequest(payload) {
+  const response = await fetch(syncUrl, {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({ ...payload, key:syncKey })
+  });
+  const result = await response.json();
+  if (!response.ok || !result.ok) throw new Error(result.message || '同步失敗。');
+  return result;
+}
+
+let pullingNotes = false;
+let writingNote = false;
+async function pullLineNotes() {
+  if (!syncKey || pullingNotes || writingNote || editing || document.hidden) return;
+  pullingNotes = true;
+  const incoming = [];
+  try {
+    let cursor = '';
+    do {
+      const result = await notebookRequest({ action:'listNotebookNotes', cursor });
+      incoming.push(...result.notes.map(cleanNote).filter(Boolean));
+      cursor = result.cursor;
+    } while (cursor);
+    if (editing || writingNote) return;
+    let changed = false;
+    for (const note of incoming) {
+      const existing = findExistingLineNote(note, state.notes, incoming);
+      note.lineRevision = note.updatedAt;
+      if (!existing) {
+        state.notes.push(note);
+        changed = true;
+        continue;
+      }
+      if (!existing.lineNoteId) {
+        existing.lineNoteId = note.lineNoteId;
+        changed = true;
+      }
+      if (!existing.lineRevision && existing.updatedAt > existing.createdAt) {
+        existing.localChanges = true;
+        existing.lineRevision = note.createdAt;
+        changed = true;
+      }
+      if (!existing.localChanges && note.lineRevision > existing.lineRevision) {
+        Object.assign(existing, note, { id:existing.id });
+        changed = true;
+      }
+    }
+    if (changed) {
+      state.notes = state.notes.filter(note => !note.example);
+      state.sections = [...new Set([...state.sections,...state.notes.map(note => note.section)])];
+      storeState('已更新 LINE 筆記。');
+      render();
+    }
+  } catch (error) {
+    report('無法取得 LINE 筆記。' + error.message, true);
+  } finally {
+    pullingNotes = false;
+  }
+}
+
+window.setInterval(pullLineNotes, 30000);
+document.addEventListener('visibilitychange', pullLineNotes);
+
 $('sync-note').addEventListener('click', async () => {
+  if (writingNote || pullingNotes) return report('正在同步，請稍後再試。');
   if (!syncKey) return report('請先開啟 LINE 同步設定。', true);
   if (!el.form.reportValidity()) return;
   const note = saveEditedNote();
   if (!note) return;
   try {
-    const response = await fetch(syncUrl, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'updateNotebookNote', key: syncKey, note })
-    });
-    const result = await response.json();
-    if (!response.ok || !result.ok) throw new Error(result.message || '同步失敗。');
+    writingNote = true;
+    const result = await notebookRequest({ action:'updateNotebookNote', note });
+    note.lineRevision = result.revision;
+    // Keep any edits made while the request was in flight.
+    const saved = state.notes.find(item => item.id === note.id);
+    if (saved) {
+      saved.lineRevision = result.revision;
+      if (saved === note) saved.localChanges = false;
+      storeState();
+    }
     report(result.message);
   } catch (error) {
     report('已儲存在此瀏覽器，LINE 同步失敗。' + error.message, true);
+  } finally {
+    writingNote = false;
   }
 });
 el.remove.addEventListener('click',() => {
