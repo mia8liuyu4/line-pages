@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://api.github.com https://notebook-sync.mia8liuyu4.workers.dev; form-action 'none'; base-uri 'none'">
-<meta name="notebook-version" content="2026-12-15-line-sync-single">
+<meta name="notebook-version" content="2026-12-15-line-sync-dedup">
 <title>公務筆記本</title>
 <style>
 :root{color-scheme:light;--ink:#30291f;--muted:#5c5347;--olive:#53633c;--line:#dfd5c4;--soft:#eee5d2;--paper:#fffcf4;--selection:#e7e9d6;--side:#3a3228;--bg:#f1e9da}
@@ -628,15 +628,19 @@ async function pullLineNotes(manual = false) {
   if (manual) report('正在讀取 LINE 筆記…');
   pullingNotes = true;
   const incoming = [];
+  const deletedIds = new Set();
   try {
     let cursor = '';
     do {
       const result = await notebookRequest({ action:'listNotebookNotes', cursor });
       incoming.push(...result.notes.map(cleanNote).filter(Boolean));
+      for (const id of result.deletedIds || []) deletedIds.add(id);
       cursor = result.cursor;
     } while (cursor);
     if (editing || writingNote) return;
-    let changed = false;
+    const remaining = state.notes.filter(note => !deletedIds.has(note.lineNoteId));
+    let changed = remaining.length !== state.notes.length;
+    if (changed) state.notes = remaining;
     for (const note of incoming) {
       const existing = findExistingLineNote(note, state.notes, incoming);
       note.lineRevision = note.updatedAt;
