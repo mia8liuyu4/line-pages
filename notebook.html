@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://api.github.com https://notebook-sync.mia8liuyu4.workers.dev; form-action 'none'; base-uri 'none'">
-<meta name="notebook-version" content="2026-12-15-line-sync-dedup">
+<meta name="notebook-version" content="2026-12-15-notebook-final">
 <title>公務筆記本</title>
 <style>
 :root{color-scheme:light;--ink:#30291f;--muted:#5c5347;--olive:#53633c;--line:#dfd5c4;--soft:#eee5d2;--paper:#fffcf4;--selection:#e7e9d6;--side:#3a3228;--bg:#f1e9da}
@@ -69,7 +69,7 @@ a.brand{color:inherit;text-decoration:none}a.brand:hover .back-home{text-decorat
 <body>
 <header class="top">
   <a class="brand" href="./index.html" aria-label="回工作台首頁" title="回首頁"><span class="badge" aria-hidden="true">✦</span>公務筆記本<span class="back-home">· 首頁</span></a>
-  <div class="actions"><button id="ghConnect" type="button" class="btn">連線 GitHub</button><button id="sync-settings" type="button" class="btn">LINE 同步設定</button><button id="sync-now" type="button" class="btn">立即同步 LINE</button><button id="import" type="button" class="btn">匯入 LINE 便條</button><button id="export" type="button" class="btn">備份筆記</button><input type="file" id="file" accept=".html,.htm,.json,text/html,application/json" multiple hidden></div>
+  <div class="actions"><button id="resume-draft" type="button" class="btn" hidden>繼續編輯草稿</button><button id="ghConnect" type="button" class="btn">連線 GitHub</button><button id="sync-settings" type="button" class="btn">LINE 同步設定</button><button id="sync-now" type="button" class="btn">立即同步 LINE</button><button id="import" type="button" class="btn">匯入 LINE 便條</button><button id="export" type="button" class="btn">備份筆記</button><input type="file" id="file" accept=".html,.htm,.json,text/html,application/json" multiple hidden></div>
 </header>
 <div class="shell">
   <nav class="sections" aria-label="筆記分區"><div class="section-label">分區</div><div id="sections" class="section-list"></div><button type="button" id="newSection" class="btn">＋ 新分區</button></nav>
@@ -78,7 +78,7 @@ a.brand{color:inherit;text-decoration:none}a.brand:hover .back-home{text-decorat
     <p id="status" class="status" role="status">筆記儲存在此瀏覽器。</p>
     <nav id="noteTabs" class="note-tabs" aria-label="已開啟的筆記分頁"></nav>
     <article class="sheet">
-      <div class="sheet-top" id="sheetTop"><span class="chip" id="sectionChip"></span><button type="button" class="btn" id="edit">編輯筆記</button></div>
+      <div class="sheet-top" id="sheetTop"><span class="chip" id="sectionChip"></span><span id="edit-sync-status" role="status"></span><button type="button" class="btn" id="retry-line-edit" hidden>同步這筆修改</button><button type="button" class="btn" id="edit">編輯筆記</button></div>
       <div class="content" id="reading">
         <h1 id="title"></h1><div id="meta" class="meta"></div><div id="noteTags" class="note-tags" aria-label="筆記標籤" hidden></div>
         <p id="citation" class="citation" hidden></p><div id="body" class="body"></div>
@@ -91,7 +91,7 @@ a.brand{color:inherit;text-decoration:none}a.brand:hover .back-home{text-decorat
           <div class="pair"><label>主題<input id="editTopic" list="topics" maxlength="60" placeholder="例如：結構建模"><datalist id="topics"></datalist></label><label>標籤<input id="editTags" maxlength="220" placeholder="例如：論文、方法、待複查"></label></div>
           <label>作者、期刊、出版日期或 DOI<input id="editCitation" maxlength="1500"></label>
           <label>內容<textarea id="editBody" placeholder="把重點、待確認事項寫在這裡"></textarea></label>
-          <div class="field-actions"><button class="btn primary" type="submit">儲存筆記</button><button class="btn" id="sync-note" type="button" hidden>儲存並同步 LINE</button><button class="btn" id="cancel" type="button">取消</button><button class="btn danger" id="remove" type="button">刪除筆記</button></div>
+          <p id="draft-state" role="status"></p><div class="field-actions"><button class="btn primary" type="submit">儲存筆記</button><button class="btn" id="sync-note" type="button" hidden>儲存並同步 LINE</button><button class="btn" id="cancel" type="button">取消</button><button class="btn danger" id="remove" type="button">刪除筆記</button></div>
         </form>
       </div>
     </article>
@@ -210,7 +210,9 @@ function cleanState(value) {
     .filter(name => typeof name === 'string')
     .map(normalizeSection).filter(Boolean),
     ...[...byId.values()].map(note => note.section)])];
-  return { sections, notes:[...byId.values()] };
+  const deletedLineIds = Array.isArray(value.deletedLineIds)
+    ? value.deletedLineIds.filter(id => typeof id === 'string' && /^[\w-]{1,100}$/.test(id)) : [];
+  return { sections, notes:[...byId.values()], deletedLineIds };
 }
 
 function loadState() {
@@ -228,6 +230,37 @@ let activeId = state.notes[0]?.id || '';
 let openTabs = activeId ? [activeId] : [];
 let editing = false;
 let editId = '';
+let editBaseRevision = '';
+let editHasChanges = false;
+const DRAFT_KEY = KEY + '-edit-draft';
+const draftFields = ['editTitle','editSection','editSource','editTopic','editTags','editCitation','editBody'];
+
+function getDraft() {
+  try {
+    const draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
+    return draft && typeof draft.id === 'string' && draft.fields &&
+      draftFields.every(field => typeof draft.fields[field] === 'string') ? draft : null;
+  } catch { return null; }
+}
+
+function refreshDraftButton() {
+  $('resume-draft').hidden = editing || !getDraft();
+}
+
+function saveDraft() {
+  editHasChanges = true;
+  const fields = Object.fromEntries(draftFields.map(field => [field, el[field].value]));
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ id:editId, revision:editBaseRevision, fields }));
+    $('draft-state').textContent = '草稿已保存在此瀏覽器。';
+  } catch {
+    $('draft-state').textContent = '瀏覽器無法保存草稿。請先複製內文。';
+  }
+}
+
+function discardCurrentDraft() {
+  if (getDraft()?.id === editId) localStorage.removeItem(DRAFT_KEY);
+}
 
 function report(text, error=false) {
   el.status.textContent = text;
@@ -238,8 +271,10 @@ function storeState(message) {
   try {
     localStorage.setItem(KEY,JSON.stringify(state));
     if (message) report(message);
+    return true;
   } catch {
-    report('瀏覽器無法保存這次改動。請按「備份筆記」下載。',true);
+    report('瀏覽器無法保存這次改動。請先複製內文或按「備份筆記」。',true);
+    return false;
   }
 }
 
@@ -261,7 +296,7 @@ function clearEditor() {
 }
 
 function confirmLeave() {
-  return !editing || window.confirm('離開編輯？尚未儲存的修改會清除。');
+  return !editing || !editHasChanges || window.confirm('離開編輯？可回到「繼續編輯草稿」接著修改。');
 }
 
 function resetNoteFilters() {
@@ -357,6 +392,7 @@ function renderNoteTags(note) {
 }
 
 function render() {
+  refreshDraftButton();
   refreshTaxonomy();
   el.sections.replaceChildren();
   for (const section of ['',...state.sections]) {
@@ -406,6 +442,10 @@ function render() {
   if (editing) return;
   const note = notes.find(item => item.id === activeId);
   el.edit.hidden = !note;
+  $('retry-line-edit').hidden = !(note?.lineNoteId && note.localChanges);
+  $('edit-sync-status').textContent = !note?.lineNoteId ? '' :
+    note.localChanges ? '修改已留在筆記本，尚待同步 LINE' :
+    note.lineRevision ? '已和 LINE 同步' : '';
   el.sectionChip.textContent = note?.section || activeSection || '筆記本';
   el.title.textContent = note?.title || '從一張筆記開始';
   el.meta.textContent = note ? '新增 ' + taipeiDate(note.createdAt) + (note.topic ? '　·　主題：' + note.topic : '') + (note.example ? '　·　範例' : '') : '';
@@ -418,10 +458,17 @@ function render() {
   else el.source.removeAttribute('href');
 }
 
-function editNote(note) {
+function editNote(note, draft = null) {
   if (!confirmLeave()) return;
+  const previousDraft = getDraft();
+  if (!draft && previousDraft && previousDraft.id !== (note?.id || '') &&
+      !window.confirm('另有一份未完成的草稿。繼續編輯會取代它，要繼續嗎？')) return false;
+  draft = draft || (previousDraft?.id === (note?.id || '') ? previousDraft : null);
   editing = true;
   editId = note?.id || '';
+  editBaseRevision = draft?.revision ?? note?.lineRevision ?? '';
+  editHasChanges = Boolean(draft);
+  $('draft-state').textContent = draft ? '已恢復草稿。' : '';
   el.editTitle.value = note?.title || '';
   el.editBody.value = note?.body || '';
   el.editSource.value = note?.source || '';
@@ -435,6 +482,11 @@ function editNote(note) {
     el.editSection.append(option);
   }
   el.editSection.value = note?.section || activeSection || '收件匣';
+  if (draft) {
+    for (const field of draftFields) {
+      if (field !== 'editSection' || state.sections.includes(draft.fields[field])) el[field].value = draft.fields[field];
+    }
+  }
   el.remove.hidden = !note;
   $('sync-note').hidden = !note?.lineNoteId;
   render();
@@ -541,7 +593,19 @@ async function importFiles(files) {
 
 el.newNote.addEventListener('click',() => editNote(null));
 el.edit.addEventListener('click',() => editNote(state.notes.find(note => note.id === activeId)));
-el.cancel.addEventListener('click',clearEditor);
+el.form.addEventListener('input', saveDraft);
+$('resume-draft').addEventListener('click', () => {
+  const draft = getDraft();
+  if (!draft) return;
+  const note = state.notes.find(item => item.id === draft.id);
+  if (draft.id && !note && !window.confirm('找不到原筆記，要把草稿另存成新筆記嗎？')) return;
+  editNote(note, draft);
+});
+el.cancel.addEventListener('click', () => {
+  if (editHasChanges && !window.confirm('要取消這次編輯並清除草稿嗎？')) return;
+  discardCurrentDraft();
+  clearEditor();
+});
 el.search.addEventListener('input',render);
 el.topicFilter.addEventListener('change',render);
 el.tagFilter.addEventListener('change',render);
@@ -563,11 +627,14 @@ function saveEditedNote() {
   const note = cleanNote({ id:editId || noteId(), title, section:el.editSection.value,
     body:el.editBody.value,source:link,citation:el.editCitation.value,
     topic:el.editTopic.value,tags:el.editTags.value.split(/[、，,;；\n]+/),
-    lineNoteId:original?.lineNoteId, lineRevision:original?.lineRevision, localChanges:true, createdAt:original?.createdAt || now,updatedAt:now });
+    lineNoteId:original?.lineNoteId, lineRevision:original ? editBaseRevision : undefined, localChanges:true, createdAt:original?.createdAt || now,updatedAt:now });
   if (original) state.notes = state.notes.map(item => item.id === editId ? note : item);
   else state.notes.push(note);
   activeSection = note.section; activeId = note.id; resetNoteFilters();
-  storeState('已儲存筆記。'); clearEditor();
+  if (!storeState(note.lineNoteId ? '已儲存在此瀏覽器，等待同步 LINE。' : '已儲存在此瀏覽器。')) return;
+  const draft = getDraft();
+  if (draft && (draft.id === editId || editHasChanges)) localStorage.removeItem(DRAFT_KEY);
+  clearEditor();
   return note;
 }
 
@@ -638,8 +705,13 @@ async function pullLineNotes(manual = false) {
       cursor = result.cursor;
     } while (cursor);
     if (editing || writingNote) return;
-    const remaining = state.notes.filter(note => !deletedIds.has(note.lineNoteId));
-    let changed = remaining.length !== state.notes.length;
+    const remembered = new Set(state.deletedLineIds || []);
+    const previousCount = remembered.size;
+    for (const id of deletedIds) remembered.add(id);
+    state.deletedLineIds = [...remembered];
+    const remaining = state.notes.filter(note =>
+      !remembered.has(note.lineNoteId || (note.id.startsWith('line-') ? note.id.slice(5) : '')));
+    let changed = remaining.length !== state.notes.length || remembered.size !== previousCount;
     if (changed) state.notes = remaining;
     for (const note of incoming) {
       const existing = findExistingLineNote(note, state.notes, incoming);
@@ -686,17 +758,29 @@ $('sync-note').addEventListener('click', async () => {
   if (!syncKey) return report('請先開啟 LINE 同步設定。', true);
   if (!el.form.reportValidity()) return;
   const note = saveEditedNote();
-  if (!note) return;
+  if (note) await pushEditedNote(note);
+});
+
+$('retry-line-edit').addEventListener('click', async () => {
+  const note = state.notes.find(item => item.id === activeId);
+  await pushEditedNote(note);
+});
+
+async function pushEditedNote(note) {
+  if (!note?.lineNoteId || writingNote || pullingNotes) return;
+  if (!syncKey) return report('修改已保存在此瀏覽器。請先開啟 LINE 同步設定，再重試。', true);
   try {
     writingNote = true;
-    const result = await notebookRequest({ action:'updateNotebookNote', note });
+    report('正在同步這筆修改…');
+    const result = await notebookRequest({ action:'updateNotebookNote', inlineOnly:true, note });
     note.lineRevision = result.revision;
     // Keep any edits made while the request was in flight.
     const saved = state.notes.find(item => item.id === note.id);
     if (saved) {
       saved.lineRevision = result.revision;
       if (saved === note) saved.localChanges = false;
-      storeState();
+      if (!storeState()) return;
+      render();
     }
     report(result.message);
   } catch (error) {
@@ -704,11 +788,12 @@ $('sync-note').addEventListener('click', async () => {
   } finally {
     writingNote = false;
   }
-});
+}
 el.remove.addEventListener('click',() => {
   const note = state.notes.find(item => item.id === editId);
   if (!note || !window.confirm('刪除「' + note.title + '」？')) return;
   state.notes = state.notes.filter(item => item.id !== editId);
+  discardCurrentDraft();
   storeState('已刪除筆記。'); clearEditor();
 });
 el.import.addEventListener('click',() => el.file.click());
@@ -787,6 +872,23 @@ function ghSetup(onSaved) {
 }
 
 const LINE_SECTION = 'LINE 筆記';
+function addMissingGitHubNotes(notebook, incoming) {
+  const removed = new Set(notebook.deletedLineIds || []);
+  let added = 0;
+  for (const note of incoming) {
+    if (note.lineNoteId && removed.has(note.lineNoteId)) continue;
+    const existing = notebook.notes.find(item => item.id === note.id) ||
+      findExistingLineNote(note, notebook.notes, incoming);
+    if (existing) {
+      if (!existing.lineNoteId && note.lineNoteId) existing.lineNoteId = note.lineNoteId;
+      continue;
+    }
+    notebook.notes.push(note);
+    if (!notebook.sections.includes(note.section)) notebook.sections.push(note.section);
+    added++;
+  }
+  return added;
+}
 async function syncNotesFromGitHub() {
   const config = ghConfig();
   if (!config) return;
@@ -799,6 +901,7 @@ async function syncNotesFromGitHub() {
     if (!data || data.format !== 'line-notes' || !Array.isArray(data.notes)) throw new Error('notes/notes.json 不是 LINE 筆記的格式。');
     const incoming = data.notes.map(item => cleanNote({
       id: 'line-' + String(item.id || '').slice(0, 90),
+      lineNoteId: String(item.id || ''),
       title: item.title || String(item.text || '').split('\n')[0] || 'LINE 筆記',
       section: LINE_SECTION,
       body: String(item.text || ''),
@@ -809,11 +912,9 @@ async function syncNotesFromGitHub() {
       createdAt: item.createdAt,
       updatedAt: item.updatedAt || item.createdAt
     })).filter(Boolean);
-    // LINE 筆記以 GitHub 為準：整批換新（LINE 刪掉的這裡也會消失）；自己手寫的筆記不動。
-    state.notes = state.notes.filter(note => !note.id.startsWith('line-')).concat(incoming);
-    if (!state.sections.includes(LINE_SECTION)) state.sections.push(LINE_SECTION);
+    const added = addMissingGitHubNotes(state, incoming);
     if (!editing) render();
-    storeState('已從 GitHub 同步 ' + incoming.length + ' 筆 LINE 筆記（在「' + LINE_SECTION + '」分類）。');
+    storeState('已讀取 GitHub 筆記，補入 ' + added + ' 筆。');
   } catch (error) {
     report(error.message, true);
   }
