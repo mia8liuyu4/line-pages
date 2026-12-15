@@ -68,7 +68,7 @@ a.brand{color:inherit;text-decoration:none}a.brand:hover .back-home{text-decorat
 <body>
 <header class="top">
   <a class="brand" href="./index.html" aria-label="回工作台首頁" title="回首頁"><span class="badge" aria-hidden="true">✦</span>公務筆記本<span class="back-home">· 首頁</span></a>
-  <div class="actions"><button id="sync-settings" type="button" class="btn">LINE 同步設定</button><button id="import" type="button" class="btn">匯入 LINE 便條</button><button id="export" type="button" class="btn">備份筆記</button><input type="file" id="file" accept=".html,.htm,.json,text/html,application/json" multiple hidden></div>
+  <div class="actions"><button id="sync-settings" type="button" class="btn">LINE 同步設定</button><button id="sync-now" type="button" class="btn">立即同步 LINE</button><button id="import" type="button" class="btn">匯入 LINE 便條</button><button id="export" type="button" class="btn">備份筆記</button><input type="file" id="file" accept=".html,.htm,.json,text/html,application/json" multiple hidden></div>
 </header>
 <div class="shell">
   <nav class="sections" aria-label="筆記分區"><div class="section-label">分區</div><div id="sections" class="section-list"></div><button type="button" id="newSection" class="btn">＋ 新分區</button></nav>
@@ -142,6 +142,19 @@ function initial() {
   ] };
 }
 
+function normalizeSection(value) {
+  const name = typeof value === 'string' ? value.trim().slice(0,60) : '';
+  return /^(?:研究\s*[/／]\s*)?論文(?:區)?$/.test(name) ? '研究／論文' : name;
+}
+
+function noteSection(note) {
+  const source = safeLink(note.source) || '';
+  const citation = typeof note.citation === 'string' ? note.citation : '';
+  if (/^https?:\/\/(?:(?:dx\.)?doi\.org\/10\.|pubmed\.ncbi\.nlm\.nih\.gov\/\d+(?:[/?#]|$)|pmc\.ncbi\.nlm\.nih\.gov\/articles\/PMC\d+(?:[/?#]|$))/i.test(source) ||
+      /\bDOI\s*[:：]?\s*10\.\d{4,9}\//i.test(citation)) return '研究／論文';
+  return normalizeSection(note.section) || '收件匣';
+}
+
 function cleanNote(note) {
   if (!note || typeof note.title !== 'string' || !note.title.trim()) return null;
   const createdAt = Number.isFinite(Date.parse(note.createdAt))
@@ -152,7 +165,7 @@ function cleanNote(note) {
     lineRevision:typeof note.lineRevision === 'string' ? note.lineRevision : '',
     localChanges:note.localChanges === true,
     title:note.title.trim().slice(0,250),
-    section:typeof note.section === 'string' ? note.section.trim().slice(0,60) || '收件匣' : '收件匣',
+    section:noteSection(note),
     body:typeof note.body === 'string' ? note.body : '',
     citation:typeof note.citation === 'string' ? note.citation.slice(0,1500) : '',
     source:safeLink(note.source),
@@ -185,7 +198,7 @@ function cleanState(value) {
   }
   const sections = [...new Set(['收件匣',...value.sections
     .filter(name => typeof name === 'string')
-    .map(name => name.trim().slice(0,60)).filter(Boolean),
+    .map(normalizeSection).filter(Boolean),
     ...[...byId.values()].map(note => note.section)])];
   return { sections, notes:[...byId.values()] };
 }
@@ -524,7 +537,7 @@ el.topicFilter.addEventListener('change',render);
 el.tagFilter.addEventListener('change',render);
 el.newSection.addEventListener('click',() => {
   if (!confirmLeave()) return;
-  const name = (window.prompt('分區名稱') || '').trim().slice(0,60);
+  const name = normalizeSection(window.prompt('分區名稱'));
   if (!name) return;
   if (!state.sections.includes(name)) state.sections.push(name);
   activeSection = name; resetNoteFilters(); activeId = '';
@@ -566,7 +579,7 @@ $('sync-settings').addEventListener('click', () => {
   syncUrl = url;
   syncKey = key;
   report('LINE 同步已就緒。');
-  pullLineNotes();
+  pullLineNotes(true);
 });
 
 async function notebookRequest(payload) {
@@ -581,8 +594,12 @@ async function notebookRequest(payload) {
 
 let pullingNotes = false;
 let writingNote = false;
-async function pullLineNotes() {
-  if (!syncKey || pullingNotes || writingNote || editing || document.hidden) return;
+async function pullLineNotes(manual = false) {
+  if (!syncKey || pullingNotes || writingNote || editing || document.hidden) {
+    if (manual) report(!syncKey ? '請先完成 LINE 同步設定。' : editing ? '請先儲存或關閉正在編輯的筆記。' : '同步正在進行中。');
+    return;
+  }
+  if (manual) report('正在讀取 LINE 筆記…');
   pullingNotes = true;
   const incoming = [];
   try {
@@ -622,6 +639,7 @@ async function pullLineNotes() {
       storeState('已更新 LINE 筆記。');
       render();
     }
+    if (manual) report('已從 LINE 讀取 ' + incoming.length + ' 筆筆記。');
   } catch (error) {
     report('無法取得 LINE 筆記。' + error.message, true);
   } finally {
@@ -629,8 +647,9 @@ async function pullLineNotes() {
   }
 }
 
-window.setInterval(pullLineNotes, 30000);
-document.addEventListener('visibilitychange', pullLineNotes);
+$('sync-now').addEventListener('click', () => pullLineNotes(true));
+window.setInterval(() => pullLineNotes(), 30000);
+document.addEventListener('visibilitychange', () => pullLineNotes());
 
 $('sync-note').addEventListener('click', async () => {
   if (writingNote || pullingNotes) return report('正在同步，請稍後再試。');
