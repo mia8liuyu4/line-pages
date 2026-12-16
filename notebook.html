@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://api.github.com https://notebook-sync.mia8liuyu4.workers.dev; form-action 'none'; base-uri 'none'">
-<meta name="notebook-version" content="2026-12-15-notebook-final">
+<meta name="notebook-version" content="2026-12-15-notebook-workbench">
 <title>公務筆記本</title>
 <style>
 :root{color-scheme:light;--ink:#30291f;--muted:#5c5347;--olive:#53633c;--line:#dfd5c4;--soft:#eee5d2;--paper:#fffcf4;--selection:#e7e9d6;--side:#3a3228;--bg:#f1e9da}
@@ -64,21 +64,27 @@ h1{font-size:clamp(27px,4vw,43px);line-height:1.18;letter-spacing:-.045em;overfl
 a.brand{color:inherit;text-decoration:none}a.brand:hover .back-home{text-decoration:underline}
 .back-home{font-size:11px;letter-spacing:0;font-weight:700;white-space:nowrap;opacity:.8}
 @media(max-width:380px){.brand .back-home{display:none}}
+.note-dialog{max-width:min(960px,94vw);width:100%;max-height:88vh;border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);padding:20px}
+#batch-list{max-height:38vh;overflow:auto;margin:10px 0}#batch-list label{display:block}#compare-versions textarea{width:100%;min-height:160px;resize:vertical}.note-dialog::backdrop{background:#30291f66}.note-dialog header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#compare-versions{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+#compare-versions article{min-width:0;border:1px solid var(--line);padding:12px;border-radius:8px}
+#compare-versions pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;max-height:45vh;overflow:auto}
+#trash-items li{margin:10px 0}#trash-items button{margin-left:8px}
 </style>
 </head>
 <body>
 <header class="top">
   <a class="brand" href="./index.html" aria-label="回工作台首頁" title="回首頁"><span class="badge" aria-hidden="true">✦</span>公務筆記本<span class="back-home">· 首頁</span></a>
-  <div class="actions"><button id="resume-draft" type="button" class="btn" hidden>繼續編輯草稿</button><button id="ghConnect" type="button" class="btn">連線 GitHub</button><button id="sync-settings" type="button" class="btn">LINE 同步設定</button><button id="sync-now" type="button" class="btn">立即同步 LINE</button><button id="import" type="button" class="btn">匯入 LINE 便條</button><button id="export" type="button" class="btn">備份筆記</button><input type="file" id="file" accept=".html,.htm,.json,text/html,application/json" multiple hidden></div>
+  <div class="actions"><button id="batch-notes" type="button" class="btn">批次整理</button><button id="export-reading" type="button" class="btn">閱讀版匯出</button><button id="show-trash" type="button" class="btn">最近刪除與合併</button><button id="resume-draft" type="button" class="btn" hidden>繼續編輯草稿</button><button id="ghConnect" type="button" class="btn">連線 GitHub</button><button id="sync-settings" type="button" class="btn">LINE 同步設定</button><button id="sync-now" type="button" class="btn">立即同步 LINE</button><button id="import" type="button" class="btn">匯入 LINE 便條</button><button id="export" type="button" class="btn">備份筆記</button><input type="file" id="file" accept=".html,.htm,.json,text/html,application/json" multiple hidden></div>
 </header>
 <div class="shell">
   <nav class="sections" aria-label="筆記分區"><div class="section-label">分區</div><div id="sections" class="section-list"></div><button type="button" id="newSection" class="btn">＋ 新分區</button></nav>
-  <aside class="pages" aria-label="筆記頁面"><div class="pages-head"><h2 id="sectionTitle">所有筆記</h2><button type="button" id="newNote" class="btn primary">＋ 筆記</button></div><input id="search" class="search" type="search" placeholder="搜標題、內容、DOI" aria-label="搜尋筆記"><div class="note-filters"><label for="topicFilter">主題</label><select id="topicFilter"></select><label for="tagFilter">標籤</label><select id="tagFilter"></select></div><div id="pages" class="page-list"></div></aside>
+  <aside class="pages" aria-label="筆記頁面"><div class="pages-head"><h2 id="sectionTitle">所有筆記</h2><button type="button" id="newNote" class="btn primary">＋ 筆記</button></div><input id="search" class="search" type="search" placeholder="搜標題、內容、DOI" aria-label="搜尋筆記"><div class="note-filters"><label for="topicFilter">主題</label><select id="topicFilter"></select><label for="tagFilter">標籤</label><select id="tagFilter"></select></div><label><input id="show-archived" type="checkbox"> 顯示封存</label><div id="pages" class="page-list"></div></aside>
   <main class="workspace">
     <p id="status" class="status" role="status">筆記儲存在此瀏覽器。</p>
     <nav id="noteTabs" class="note-tabs" aria-label="已開啟的筆記分頁"></nav>
     <article class="sheet">
-      <div class="sheet-top" id="sheetTop"><span class="chip" id="sectionChip"></span><span id="edit-sync-status" role="status"></span><button type="button" class="btn" id="retry-line-edit" hidden>同步這筆修改</button><button type="button" class="btn" id="edit">編輯筆記</button></div>
+      <div class="sheet-top" id="sheetTop"><span class="chip" id="sectionChip"></span><span id="edit-sync-status" role="status"></span><button type="button" class="btn" id="compare-note" hidden>比對版本</button><button type="button" class="btn" id="retry-line-edit" hidden>同步這筆修改</button><button type="button" class="btn" id="edit">編輯筆記</button></div>
       <div class="content" id="reading">
         <h1 id="title"></h1><div id="meta" class="meta"></div><div id="noteTags" class="note-tags" aria-label="筆記標籤" hidden></div>
         <p id="citation" class="citation" hidden></p><div id="body" class="body"></div>
@@ -106,6 +112,19 @@ a.brand{color:inherit;text-decoration:none}a.brand:hover .back-home{text-decorat
 <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="btn" id="ghClear">清除設定</button><button type="button" class="btn" id="ghCancel">取消</button><button type="submit" class="btn primary">儲存並讀取</button></div>
 </form>
 </dialog>
+<dialog id="batch-dialog" class="note-dialog"><header><h2>批次整理</h2><form method="dialog"><button class="btn">關閉</button></form></header>
+<p id="batch-status" role="status"></p><button id="batch-select" class="btn">全選／取消全選</button><div id="batch-list"></div>
+<label>移到分區 <select id="batch-section"></select></label> <button id="batch-move" class="btn">移動</button>
+<label>標籤 <input id="batch-tags" placeholder="標籤以逗號分隔"></label> <button id="batch-tag" class="btn">加標籤</button>
+<button id="batch-archive" class="btn">封存</button><button id="batch-unarchive" class="btn">解除封存</button>
+<button id="batch-merge" class="btn">預覽同網址合併</button>
+</dialog>
+<dialog id="reading-dialog" class="note-dialog"><header><h2>閱讀版匯出</h2><form method="dialog"><button class="btn">關閉</button></form></header>
+<label>範圍 <select id="reading-scope"></select></label>
+<button id="reading-md" class="btn">Markdown</button><button id="reading-html" class="btn">可列印 HTML</button>
+</dialog>
+<dialog id="trash-dialog" class="note-dialog"><header><h2>最近刪除與合併</h2><form method="dialog"><button class="btn">關閉</button></form></header><p id="trash-status" role="status"></p><ul id="trash-items"></ul></dialog>
+<dialog id="compare-dialog" class="note-dialog"><header><h2>比對版本</h2><form method="dialog"><button class="btn">關閉</button></form></header><div id="compare-versions"></div><div id="compare-actions"></div></dialog>
 <script>
 'use strict';
 const KEY = 'public-work-notebook-v1';
@@ -174,6 +193,8 @@ function cleanNote(note) {
     lineNoteId:typeof note.lineNoteId === 'string' && /^[\w-]{1,100}$/.test(note.lineNoteId) ? note.lineNoteId : '',
     lineRevision:typeof note.lineRevision === 'string' ? note.lineRevision : '',
     localChanges:note.localChanges === true,
+    remoteArchived:note.remoteArchived === true,
+    archived:note.archived === true,
     title:note.title.trim().slice(0,250),
     section:noteSection(note),
     body:typeof note.body === 'string' ? note.body : '',
@@ -212,7 +233,15 @@ function cleanState(value) {
     ...[...byId.values()].map(note => note.section)])];
   const deletedLineIds = Array.isArray(value.deletedLineIds)
     ? value.deletedLineIds.filter(id => typeof id === 'string' && /^[\w-]{1,100}$/.test(id)) : [];
-  return { sections, notes:[...byId.values()], deletedLineIds };
+  return { sections, notes:[...byId.values()], deletedLineIds,
+    localMerges:Array.isArray(value.localMerges) ? value.localMerges.map(item => {
+      const before = cleanNote(item?.before);
+      return before && typeof item.after === 'string' && Array.isArray(item.ids)
+        ? { before, after:item.after, ids:item.ids.filter(id => typeof id === 'string') } : null;
+    }).filter(Boolean) : [],
+    trash:Array.isArray(value.trash) ? value.trash.map(cleanNote).filter(Boolean) : [],
+    priorVersions:Array.isArray(value.priorVersions) ? value.priorVersions.map(cleanNote).filter(Boolean) : []
+  };
 }
 
 function loadState() {
@@ -281,6 +310,7 @@ function storeState(message) {
 function visibleNotes() {
   const query = el.search.value.trim().normalize('NFKC').toLowerCase();
   return state.notes.filter(note =>
+    ($('show-archived').checked || !note.archived) &&
     (!activeSection || activeSection === note.section) &&
     (!el.topicFilter.value || el.topicFilter.value === note.topic) &&
     (!el.tagFilter.value || note.tags.includes(el.tagFilter.value)) &&
@@ -391,6 +421,8 @@ function renderNoteTags(note) {
   }
 }
 
+$('show-archived').addEventListener('change',render);
+
 function render() {
   refreshDraftButton();
   refreshTaxonomy();
@@ -442,6 +474,7 @@ function render() {
   if (editing) return;
   const note = notes.find(item => item.id === activeId);
   el.edit.hidden = !note;
+  $('compare-note').hidden = !note || !(note.lineNoteId || state.priorVersions?.some(item => item.id === note.id));
   $('retry-line-edit').hidden = !(note?.lineNoteId && note.localChanges);
   $('edit-sync-status').textContent = !note?.lineNoteId ? '' :
     note.localChanges ? '修改已留在筆記本，尚待同步 LINE' :
@@ -552,6 +585,37 @@ async function importFiles(files) {
         if (decoded.format !== 'work-notebook' || decoded.schemaVersion !== 1) throw new Error('無法辨識筆記備份格式');
         imported = cleanState(decoded);
         if (!imported) throw new Error('筆記備份內容不完整');
+        const preview = backupPreview(state.notes, imported.notes);
+        const summary = ['將新增 ' + preview.additions + ' 筆，內容相同 ' + preview.unchanged + ' 筆。',
+          '與目前不同的版本 ' + preview.conflicts.length + ' 筆' +
+          (preview.conflicts.length ? '：\n' + preview.conflicts.slice(0, 12).map(n => '• ' + n.title).join('\n') : '。'),
+          '不同版本會收進修改歷史。目前筆記會保留。'];
+        if (!window.confirm(summary.join('\n\n'))) continue;
+        const restoredDraft = decoded.draft;
+        if (restoredDraft && typeof restoredDraft.id === 'string' && restoredDraft.fields &&
+            draftFields.every(field => typeof restoredDraft.fields[field] === 'string') &&
+            (!getDraft() || window.confirm('要以備份中的草稿取代目前草稿嗎？'))) {
+          localStorage.setItem(DRAFT_KEY, JSON.stringify(restoredDraft));
+          refreshDraftButton();
+        }
+        for (const version of [...imported.priorVersions].reverse()) {
+          const current = state.notes.find(n => n.id === version.id);
+          if (current && noteVersionKey(current) !== noteVersionKey(version)) rememberPrevious(version);
+          else if (!current) (state.priorVersions ||= []).push(version);
+        }
+        for (const item of imported.trash) {
+          if (!state.notes.some(n => n.id === item.id) && !state.trash?.some(n => n.id === item.id)) {
+            (state.trash ||= []).push(item);
+          }
+        }
+        for (const merge of imported.localMerges) {
+          if (!state.localMerges?.some(item => item.before.id === merge.before.id && item.after === merge.after)) {
+            (state.localMerges ||= []).push(merge);
+          }
+        }
+        for (const conflict of preview.conflicts) {
+          rememberPrevious({ ...conflict.backup, id:conflict.id });
+        }
       } else {
         const notes = parseLineCards(content);
         if (!notes.length) throw new Error('找不到 LINE 便條');
@@ -627,7 +691,8 @@ function saveEditedNote() {
   const note = cleanNote({ id:editId || noteId(), title, section:el.editSection.value,
     body:el.editBody.value,source:link,citation:el.editCitation.value,
     topic:el.editTopic.value,tags:el.editTags.value.split(/[、，,;；\n]+/),
-    lineNoteId:original?.lineNoteId, lineRevision:original ? editBaseRevision : undefined, localChanges:true, createdAt:original?.createdAt || now,updatedAt:now });
+    lineNoteId:original?.lineNoteId, lineRevision:original ? editBaseRevision : undefined, archived:original?.archived, localChanges:true, createdAt:original?.createdAt || now,updatedAt:now });
+  if (original) rememberPrevious(original);
   if (original) state.notes = state.notes.map(item => item.id === editId ? note : item);
   else state.notes.push(note);
   activeSection = note.section; activeId = note.id; resetNoteFilters();
@@ -685,6 +750,217 @@ async function notebookRequest(payload) {
   return result;
 }
 
+function preserveMergedNoteEdits(notes, incoming, mergedNotes) {
+  const redirects = new Map(mergedNotes.map(item => [item.from, item.to]));
+  const remote = new Map(incoming.map(note => [note.lineNoteId, note]));
+  const localId = note => note.lineNoteId || (note.id.startsWith('line-') ? note.id.slice(5) : '');
+  let changed = false;
+  for (const note of [...notes]) {
+    let target = redirects.get(localId(note));
+    if (!target || !(note.localChanges || (!note.lineRevision && note.updatedAt > note.createdAt))) continue;
+    const seen = new Set();
+    while (redirects.has(target) && !seen.has(target)) {
+      seen.add(target);
+      target = redirects.get(target);
+    }
+    const original = remote.get(target);
+    if (!original) continue;
+    const keeper = notes.find(item => localId(item) === target);
+    const fields = ['title','section','body','source','citation','topic','tags'];
+    if (keeper?.localChanges) {
+      if (fields.some(field => JSON.stringify(keeper[field]) !== JSON.stringify(note[field]))) {
+        keeper.body += '\n\n【另一份網頁修改】\n' +
+          [note.title, note.section, note.topic, (note.tags || []).join('、'), note.citation, note.source, note.body]
+            .filter(Boolean).join('\n');
+      }
+    } else {
+      const edited = { ...note, lineNoteId:target, lineRevision:original.updatedAt,
+        createdAt:original.createdAt, localChanges:true };
+      if (keeper) Object.assign(keeper, edited, { id:keeper.id });
+      else notes[notes.indexOf(note)] = edited;
+    }
+    changed = true;
+  }
+  return changed;
+}
+
+let latestLineNotes = new Map();
+let latestLineTrash = [];
+
+function lineIdOf(note) {
+  return note.lineNoteId || (note.id.startsWith('line-') ? note.id.slice(5) : '');
+}
+
+function rememberPrevious(note) {
+  const history = state.priorVersions || [];
+  let retained = 0;
+  state.priorVersions = [{ ...note }, ...history.filter(item => item.id !== note.id || ++retained <= 4)];
+}
+
+function renderTrash() {
+  const list = $('trash-items');
+  list.replaceChildren();
+  const deletedIds = new Set(state.deletedLineIds || []);
+  const add = (label, actionLabel, action) => {
+    const li = document.createElement('li');
+    li.textContent = label;
+    const button = document.createElement('button');
+    button.className = 'btn';
+    button.textContent = actionLabel;
+    button.addEventListener('click', action);
+    li.append(button);
+    list.append(li);
+  };
+  for (const note of state.trash || []) {
+    if (deletedIds.has(lineIdOf(note))) continue;
+    add(note.title, '復原到筆記本', () => {
+      if (state.notes.some(item => item.id === note.id)) return;
+      state.notes.push(note);
+      if (!state.sections.includes(note.section)) state.sections.push(note.section);
+      state.trash = state.trash.filter(item => item !== note);
+      if (storeState('已復原筆記。')) $('trash-dialog').close();
+      render();
+    });
+  }
+  for (const merge of state.localMerges || []) {
+    add(merge.before.title, '復原這次網頁合併', () => {
+      const keeper = state.notes.find(note => note.id === merge.before.id);
+      const keeperChanged = keeper && keeper.updatedAt !== merge.after;
+      if (keeperChanged && !window.confirm('保留的筆記在合併後又改過。要保留目前內容，並復原其餘原筆記嗎？')) return;
+      if (keeper && !keeperChanged) Object.assign(keeper, merge.before);
+      for (const note of state.trash || []) {
+        if (!merge.ids.includes(note.id)) continue;
+        if (!state.notes.some(item => item.id === note.id)) state.notes.push(note);
+        if (!state.sections.includes(note.section)) state.sections.push(note.section);
+      }
+      state.trash = (state.trash || []).filter(note => !merge.ids.includes(note.id));
+      state.localMerges = state.localMerges.filter(item => item !== merge);
+      storeState('已復原網頁合併。');
+      render();
+      renderTrash();
+    });
+  }
+  const groups = new Set();
+  for (const entry of latestLineTrash) {
+    const id = entry.mergedInto ? entry.mergedInto + ':' + entry.deletedAt : entry.id;
+    if (groups.has(id)) continue;
+    groups.add(id);
+    add(entry.title, entry.mergedInto ? '復原這次 LINE 合併' : '復原 LINE 筆記', async () => {
+      if (!syncKey || writingNote || pullingNotes) {
+        $('trash-status').textContent = '請先完成 LINE 同步設定，並等目前的同步結束。';
+        return;
+      }
+      if (!window.confirm(entry.mergedInto ? '要重新顯示這次合併隱藏的 LINE 筆記嗎？' : '要復原這筆 LINE 筆記嗎？')) return;
+      try {
+        writingNote = true;
+        const result = await notebookRequest({ action:'updateNotebookNote', restoreId:entry.id });
+        $('trash-status').textContent = result.message;
+      } catch (error) {
+        $('trash-status').textContent = error.message;
+        return;
+      } finally { writingNote = false; }
+      await pullLineNotes();
+    });
+  }
+  $('trash-status').textContent = list.children.length ? '' : '目前沒有可復原的項目。LINE 紀錄會在同步後顯示。';
+}
+
+$('show-trash').addEventListener('click', () => {
+  renderTrash();
+  $('trash-dialog').showModal();
+});
+
+$('compare-note').addEventListener('click', async () => {
+  const requestedId = activeId;
+  if (syncKey && !pullingNotes && !writingNote && !editing) await pullLineNotes();
+  const note = state.notes.find(item => item.id === requestedId);
+  if (!note) return;
+  const remote = latestLineNotes.get(note.lineNoteId);
+  const history = (state.priorVersions || []).filter(item => item.id === note.id);
+  const versions = $('compare-versions');
+  const actions = $('compare-actions');
+  versions.replaceChildren();
+  actions.replaceChildren();
+  function addVersion(label, item) {
+    const pane = document.createElement('article');
+    const heading = document.createElement('h3');
+    const content = document.createElement('pre');
+    heading.textContent = label;
+    content.textContent = item ? [item.title, item.section, item.topic, (item.tags || []).join('、'),
+      item.source, item.citation, '', item.body].join('\n') : '請先完成 LINE 同步，或儲存一次修改。';
+    pane.append(heading, content);
+    if (item && item !== note) {
+      const excerpt = document.createElement('textarea');
+      excerpt.readOnly = true;
+      excerpt.value = item.body;
+      excerpt.setAttribute('aria-label', label + '內文，可選取段落');
+      const append = document.createElement('button');
+      append.className = 'btn';
+      append.textContent = '把所選文字加入目前筆記';
+      append.addEventListener('click', () => {
+        const selection = excerpt.value.slice(excerpt.selectionStart, excerpt.selectionEnd);
+        if (!selection) { excerpt.focus(); return; }
+        if (getDraft() && !window.confirm('要用這次段落合併取代目前草稿嗎？')) return;
+        $('compare-dialog').close();
+        editNote(note, { revision:remote?.updatedAt || note.lineRevision, fields:{
+          editTitle:note.title, editSection:note.section, editSource:note.source, editTopic:note.topic,
+          editTags:note.tags.join('、'), editCitation:note.citation, editBody:[note.body, selection].filter(Boolean).join('\n\n')
+        }});
+        if (editing && editId === note.id) saveDraft();
+      });
+      pane.append(excerpt, append);
+    }
+    versions.append(pane);
+  }
+  function addAction(label, handler) {
+    const button = document.createElement('button');
+    button.className = 'btn';
+    button.textContent = label;
+    button.addEventListener('click', handler);
+    actions.append(button);
+  }
+  addVersion('目前筆記', note);
+  history.forEach((previous, index) => {
+    const label = '歷史版本 ' + (index + 1) + ' · ' + taipeiDate(previous.updatedAt);
+    addVersion(label, previous);
+    addAction('套用歷史版本 ' + (index + 1), () => {
+      if (getDraft() && !window.confirm('要用歷史版本取代目前草稿嗎？')) return;
+      $('compare-dialog').close();
+      editNote(note, { revision:note.lineRevision, fields:{
+        editTitle:previous.title, editSection:previous.section, editSource:previous.source,
+        editTopic:previous.topic, editTags:previous.tags.join('、'), editCitation:previous.citation, editBody:previous.body
+      }});
+      if (editing && editId === note.id) saveDraft();
+    });
+  });
+  if (note.lineNoteId) {
+    addVersion('最近讀到的 LINE 版本', remote);
+    if (remote) {
+      addAction('在編輯器套用 LINE 版本', () => {
+        if (getDraft() && !window.confirm('要用 LINE 版本取代目前草稿嗎？')) return;
+        $('compare-dialog').close();
+        editNote(note, { revision:remote.updatedAt, fields:{
+          editTitle:remote.title, editSection:remote.section, editSource:remote.source,
+          editTopic:remote.topic, editTags:remote.tags.join('、'), editCitation:remote.citation, editBody:remote.body
+        }});
+        if (editing && editId === note.id) saveDraft();
+      });
+      if (note.localChanges && note.lineRevision !== remote.updatedAt) {
+        addAction('以目前修改寫回 LINE', async () => {
+          if (!syncKey || pullingNotes || writingNote) return;
+          if (!window.confirm('確定用目前筆記取代畫面所示的 LINE 版本？')) return;
+          $('compare-dialog').close();
+          const baseRevision = note.lineRevision;
+          note.lineRevision = remote.updatedAt;
+          await pushEditedNote(note);
+          if (note.localChanges) note.lineRevision = baseRevision;
+        });
+      }
+    }
+  }
+  $('compare-dialog').showModal();
+});
+
 let pullingNotes = false;
 let writingNote = false;
 async function pullLineNotes(manual = false) {
@@ -696,24 +972,47 @@ async function pullLineNotes(manual = false) {
   pullingNotes = true;
   const incoming = [];
   const deletedIds = new Set();
+  const mergedNotes = [];
+  const remoteTrash = [];
   try {
     let cursor = '';
     do {
       const result = await notebookRequest({ action:'listNotebookNotes', cursor });
       incoming.push(...result.notes.map(cleanNote).filter(Boolean));
       for (const id of result.deletedIds || []) deletedIds.add(id);
+      mergedNotes.push(...(result.mergedNotes || []));
+      remoteTrash.push(...(result.trash || []));
       cursor = result.cursor;
     } while (cursor);
     if (editing || writingNote) return;
     const remembered = new Set(state.deletedLineIds || []);
-    const previousCount = remembered.size;
+    const previousIds = JSON.stringify([...remembered]);
     for (const id of deletedIds) remembered.add(id);
+    for (const note of incoming) remembered.delete(note.lineNoteId);
+    latestLineNotes = new Map(incoming.map(note => [note.lineNoteId, note]));
+    latestLineTrash = remoteTrash;
+    for (const note of state.notes.filter(item => deletedIds.has(lineIdOf(item)))) {
+      const id = lineIdOf(note);
+      if (!state.trash?.some(item => lineIdOf(item) === id)) {
+        (state.trash ||= []).push({ ...note, lineNoteId:id, remoteArchived:true });
+      }
+    }
     state.deletedLineIds = [...remembered];
+    const migrated = preserveMergedNoteEdits(state.notes, incoming, mergedNotes);
     const remaining = state.notes.filter(note =>
       !remembered.has(note.lineNoteId || (note.id.startsWith('line-') ? note.id.slice(5) : '')));
-    let changed = remaining.length !== state.notes.length || remembered.size !== previousCount;
+    let changed = migrated || remaining.length !== state.notes.length || JSON.stringify([...remembered]) !== previousIds;
     if (changed) state.notes = remaining;
-    for (const note of incoming) {
+    for (let note of incoming) {
+      const saved = state.trash?.find(item => lineIdOf(item) === note.lineNoteId);
+      if (saved && !saved.remoteArchived) continue;
+      if (saved?.remoteArchived) {
+        state.trash = state.trash.filter(item => item !== saved);
+        changed = true;
+        if (saved.localChanges) {
+          note = { ...saved, remoteArchived:false, updatedAt:note.updatedAt };
+        }
+      }
       const existing = findExistingLineNote(note, state.notes, incoming);
       note.lineRevision = note.updatedAt;
       if (!existing) {
@@ -731,7 +1030,7 @@ async function pullLineNotes(manual = false) {
         changed = true;
       }
       if (!existing.localChanges && note.lineRevision > existing.lineRevision) {
-        Object.assign(existing, note, { id:existing.id });
+        Object.assign(existing, note, { id:existing.id, archived:existing.archived });
         changed = true;
       }
     }
@@ -741,6 +1040,7 @@ async function pullLineNotes(manual = false) {
       storeState('已更新 LINE 筆記。');
       render();
     }
+    if ($('trash-dialog').open) renderTrash();
     if (manual) report('已從 LINE 讀取 ' + incoming.length + ' 筆筆記。');
   } catch (error) {
     report('無法取得 LINE 筆記。' + error.message, true);
@@ -792,9 +1092,10 @@ async function pushEditedNote(note) {
 el.remove.addEventListener('click',() => {
   const note = state.notes.find(item => item.id === editId);
   if (!note || !window.confirm('刪除「' + note.title + '」？')) return;
+  (state.trash ||= []).push(note);
   state.notes = state.notes.filter(item => item.id !== editId);
   discardCurrentDraft();
-  storeState('已刪除筆記。'); clearEditor();
+  storeState('已移到最近刪除。'); clearEditor();
 });
 el.import.addEventListener('click',() => el.file.click());
 el.file.addEventListener('change',() => {
@@ -803,7 +1104,9 @@ el.file.addEventListener('change',() => {
   if (files.length) importFiles(files);
 });
 el.export.addEventListener('click',() => {
-  const json = JSON.stringify({ format:'work-notebook',schemaVersion:1,...state },null,2);
+  const draft = getDraft();
+  const includeDraft = draft && window.confirm('備份要包含未完成的草稿嗎？');
+  const json = JSON.stringify({ format:'work-notebook',schemaVersion:1,...state, ...(includeDraft ? { draft } : {}) },null,2);
   const url = URL.createObjectURL(new Blob([json],{ type:'application/json' }));
   const link = document.createElement('a');
   link.href = url;
@@ -876,7 +1179,8 @@ function addMissingGitHubNotes(notebook, incoming) {
   const removed = new Set(notebook.deletedLineIds || []);
   let added = 0;
   for (const note of incoming) {
-    if (note.lineNoteId && removed.has(note.lineNoteId)) continue;
+    if ((note.lineNoteId && removed.has(note.lineNoteId)) ||
+        notebook.trash?.some(item => item.id === note.id || (note.lineNoteId && lineIdOf(item) === note.lineNoteId))) continue;
     const existing = notebook.notes.find(item => item.id === note.id) ||
       findExistingLineNote(note, notebook.notes, incoming);
     if (existing) {
@@ -919,6 +1223,166 @@ async function syncNotesFromGitHub() {
     report(error.message, true);
   }
 }
+
+function noteVersionKey(note) {
+  return JSON.stringify([note.title,note.body,note.section,note.topic,note.tags,note.source,note.citation,note.archived]);
+}
+
+function backupPreview(current, incoming) {
+  let additions = 0;
+  let unchanged = 0;
+  const conflicts = [];
+  const signatures = new Set(current.map(importSignature));
+  for (const note of incoming) {
+    const existing = current.find(item => item.id === note.id || (note.lineNoteId && item.lineNoteId === note.lineNoteId));
+    if (existing && noteVersionKey(existing) !== noteVersionKey(note)) {
+      conflicts.push({ id:existing.id, title:note.title, backup:note });
+    } else if (existing || signatures.has(importSignature(note))) {
+      unchanged++;
+    } else {
+      additions++;
+      signatures.add(importSignature(note));
+    }
+  }
+  return { additions, unchanged, conflicts };
+}
+
+function batchSelection() {
+  const ids = new Set([...$('batch-list').querySelectorAll('input:checked')].map(input => input.value));
+  return state.notes.filter(note => ids.has(note.id));
+}
+
+$('batch-notes').addEventListener('click', () => {
+  const list = $('batch-list');
+  list.replaceChildren();
+  for (const note of visibleNotes().filter(item => !item.example)) {
+    const label = document.createElement('label');
+    const check = document.createElement('input');
+    check.type = 'checkbox';
+    check.value = note.id;
+    label.append(check, ' ' + note.title);
+    list.append(label);
+  }
+  $('batch-section').replaceChildren(...state.sections.map(section => new Option(section, section)));
+  $('batch-status').textContent = '勾選目前清單中的筆記。';
+  $('batch-dialog').showModal();
+});
+$('batch-select').addEventListener('click', () => {
+  const inputs = [...$('batch-list').querySelectorAll('input')];
+  const checked = inputs.some(input => !input.checked);
+  for (const input of inputs) input.checked = checked;
+});
+
+function applyBatch(update, contentChanged = true) {
+  const notes = batchSelection();
+  if (!notes.length) {
+    $('batch-status').textContent = '請先勾選筆記。';
+    return;
+  }
+  for (const note of notes) {
+    rememberPrevious(note);
+    update(note);
+    if (contentChanged) note.localChanges = true;
+    note.updatedAt = new Date().toISOString();
+  }
+  storeState('已更新 ' + notes.length + ' 筆。');
+  $('batch-dialog').close();
+  render();
+}
+$('batch-move').addEventListener('click', () => applyBatch(note => { note.section = noteSection({ ...note, section:$('batch-section').value }); }));
+$('batch-tag').addEventListener('click', () => {
+  const tags = cleanTags($('batch-tags').value.split(/[、，,;；]+/));
+  if (!tags.length) return $('batch-status').textContent = '請輸入至少一個標籤。';
+  applyBatch(note => { note.tags = cleanTags([...note.tags, ...tags]); });
+});
+$('batch-archive').addEventListener('click', () => applyBatch(note => { note.archived = true; }, false));
+$('batch-unarchive').addEventListener('click', () => applyBatch(note => { note.archived = false; }, false));
+
+function sameSourceGroups(notes) {
+  const groups = new Map();
+  for (const note of notes) {
+    if (!note.source || lineIdOf(note)) continue;
+    const url = new URL(note.source);
+    url.hash = '';
+    const source = url.href;
+    if (!groups.has(source)) groups.set(source, []);
+    groups.get(source).push(note);
+  }
+  return [...groups.values()].filter(group => group.length > 1)
+    .map(group => group.sort((a,b) => b.updatedAt.localeCompare(a.updatedAt)));
+}
+
+$('batch-merge').addEventListener('click', () => {
+  const groups = sameSourceGroups(batchSelection());
+  if (!groups.length) {
+    $('batch-status').textContent = '請勾選至少兩筆網址相同的網頁筆記。LINE 論文可用 DOI 合併。';
+    return;
+  }
+  const preview = groups.map(([keep,...others]) =>
+    '保留：' + keep.title + '\n併入：' + others.map(note => note.title).join('、')).join('\n\n');
+  if (!window.confirm(preview)) return;
+  const removed = new Set();
+  for (const [keep,...others] of groups) {
+    const before = { ...keep };
+    rememberPrevious(keep);
+    for (const note of others) {
+      if (note.body && note.body !== keep.body) keep.body += '\n\n【' + note.title + '】\n' + note.body;
+      keep.tags = cleanTags([...keep.tags, ...note.tags]);
+      (state.trash ||= []).push(note);
+      removed.add(note.id);
+    }
+    keep.updatedAt = new Date().toISOString();
+    (state.localMerges ||= []).push({ before, after:keep.updatedAt, ids:others.map(note => note.id) });
+  }
+  state.notes = state.notes.filter(note => !removed.has(note.id));
+  storeState('已合併 ' + groups.length + ' 組。被併入的原筆記可從最近刪除復原。');
+  $('batch-dialog').close();
+  render();
+});
+
+function readingFile(notes, format) {
+  const mdHeading = value => String(value).replace(/[\r\n]+/g, ' ');
+  const escape = value => String(value).replace(/[&<>"']/g, char =>
+    ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[char]);
+  const fields = note => [note.section, taipeiDate(note.createdAt), note.topic,
+    (note.tags || []).join('、'), note.citation, note.source].filter(Boolean);
+  if (format === 'md') {
+    return notes.map(note => '# ' + mdHeading(note.title) + '\n\n' +
+      fields(note).join(' · ') + '\n\n' + note.body).join('\n\n---\n\n');
+  }
+  return '<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>筆記閱讀版</title>' +
+    '<style>body{max-width:800px;margin:2rem auto;padding:0 1rem;font:16px/1.7 system-ui}' +
+    'article+article{border-top:1px solid #b8b0a5;margin-top:2rem}div{white-space:pre-wrap;overflow-wrap:anywhere}' +
+    '@media print{body{margin:0;max-width:none}h1{break-after:avoid}}</style>' +
+    notes.map(note => '<article><h1>' + escape(note.title) + '</h1><p>' + escape(fields(note).join(' · ')) +
+      '</p><div>' + escape(note.body) + '</div></article>').join('') + '</html>';
+}
+$('export-reading').addEventListener('click', () => {
+  const select = $('reading-scope');
+  select.replaceChildren(new Option('目前這一篇','current'), ...state.sections.map(s => new Option(s,'section:' + s)));
+  if (!activeId && select.options.length > 1) select.selectedIndex = 1;
+  $('reading-dialog').showModal();
+});
+function downloadReading(format) {
+  const scope = $('reading-scope').value;
+  const notes = state.notes.filter(note => !note.example &&
+    (scope === 'current' ? note.id === activeId : note.section === scope.slice(8)));
+  if (!notes.length) {
+    $('reading-dialog').close();
+    return report('這個範圍沒有可匯出的筆記。');
+  }
+  const type = format === 'md' ? 'text/markdown;charset=utf-8' : 'text/html;charset=utf-8';
+  const url = URL.createObjectURL(new Blob([readingFile(notes, format)], { type }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = '筆記閱讀版-' + taipeiDate(Date.now()).slice(0,10).replaceAll('/','-') + '.' + format;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  $('reading-dialog').close();
+}
+$('reading-md').addEventListener('click', () => downloadReading('md'));
+$('reading-html').addEventListener('click', () => downloadReading('html'));
+
 ghSetup(syncNotesFromGitHub);
 render();
 syncNotesFromGitHub();
